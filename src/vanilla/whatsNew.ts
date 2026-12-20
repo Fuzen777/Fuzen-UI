@@ -1,0 +1,831 @@
+import { ICONS } from "../core/icons.js";
+import {
+  countReleaseChanges,
+  filterReleases,
+  formatBytes,
+  parseInlineSpans,
+  shouldRenderFeatureCards,
+  summarizeKinds,
+} from "../core/parser.js";
+import { attachTooltipHost } from "../core/tooltip.js";
+import {
+  KIND_LABELS,
+  type ChangeKind,
+  type ChangelogRelease,
+  type UpdateOfferState,
+  type WhatsNewCallbacks,
+  type WhatsNewMode,
+} from "../core/types.js";
+
+const FILTER_OPTIONS: readonly (ChangeKind | "all")[] = [
+  "all",
+  "feature",
+  "improved",
+  "fix",
+  "breaking",
+  "upgrade",
+];
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function svgIcon(svg: string, className?: string): HTMLSpanElement {
+  const span = el("span", className);
+  span.style.display = "inline-flex";
+  span.innerHTML = svg;
+  return span;
+}
+
+function appendInline(
+  target: HTMLElement,
+  text: string,
+  onOpenExternal: (url: string) => void,
+) {
+  for (const span of parseInlineSpans(text)) {
+    if (span.kind === "text") {
+      target.appendChild(document.createTextNode(span.text));
+    } else if (span.kind === "bold") {
+      target.appendChild(el("strong", "fui-inline-bold", span.text));
+    } else if (span.kind === "code") {
+      target.appendChild(el("code", "fui-inline-code", span.text));
+    } else if (span.kind === "link") {
+      const btn = el("button", "fui-inline-link", span.text);
+      btn.type = "button";
+      btn.addEventListener("click", () => onOpenExternal(span.url));
+      target.appendChild(btn);
+    }
+  }
+}
+
+function createKindPill(kind: ChangeKind, label: string, count: number): HTMLSpanElement {
+  const pill = el("span", `fui-kind-pill fui-kind-${kind}`);
+  const dot = el("span", "fui-kind-dot");
+  dot.setAttribute("aria-hidden", "true");
+  pill.append(dot, el("span", undefined, label), el("span", "fui-kind-count", String(count)));
+  return pill;
+}
+
+function createReleaseBody(
+  release: ChangelogRelease,
+  animate: boolean,
+  startOrder: number,
+  onOpenExternal: (url: string) => void,
+): HTMLDivElement {
+  const container = el("div", "fui-release-body");
+  let order = startOrder;
+
+  const markRise = (node: HTMLElement) => {
+    if (!animate) return;
+    node.classList.add("fui-rise");
+    node.style.setProperty("--fui-rise-order", String(order++));
+  };
+
+  if (release.notice) {
+    const notice = el("div", "fui-notice");
+    notice.setAttribute("role", "note");
+    const span = el("span");
+    appendInline(span, release.notice, onOpenExternal);
+    notice.append(svgIcon(ICONS.warning, "fui-notice-icon"), span);
+    markRise(notice);
+    container.appendChild(notice);
+  }
+
+  for (const intro of release.intro) {
+    const p = el("p", "fui-intro");
+    appendInline(p, intro, onOpenExternal);
+    markRise(p);
+    container.appendChild(p);
+  }
+
+  for (const group of release.groups) {
+    const section = el("section", `fui-group fui-kind-${group.kind}`);
+    const head = el("div", "fui-group-head");
+    head.appendChild(createKindPill(group.kind, group.title, group.items.length));
+    section.appendChild(head);
+
+    if (shouldRenderFeatureCards(group)) {
+      const grid = el("div", "fui-feature-grid");
+      for (const item of group.items) {
+        const card = el("div", "fui-feature-card");
+        card.appendChild(el("div", "fui-feature-card-title", item.label ?? ""));
+        const body = el("div", "fui-feature-card-body");
+        appendInline(body, item.body, onOpenExternal);
+        card.appendChild(body);
+        grid.appendChild(card);
+      }
+      section.appendChild(grid);
+    } else {
+      const list = el("ul", "fui-note-list");
+      for (const item of group.items) {
+        const row = el("li", "fui-note-row");
+        const dot = el("span", "fui-note-dot");
+        dot.setAttribute("aria-hidden", "true");
+        const content = el("span", "fui-note-content");
+        if (item.label) {
+          content.appendChild(el("strong", "fui-note-label", item.label));
+          content.appendChild(document.createTextNode(" - "));
+        }
+        appendInline(content, item.body, onOpenExternal);
+        row.append(dot, content);
+        list.appendChild(row);
+      }
+      section.appendChild(list);
+    }
+
+    markRise(section);
+    container.appendChild(section);
+  }
+
+  return container;
+}
+
+function createVersionTiles(
+  fromLabel: string,
+  fromVersion: string,
+  toLabel: string,
+  toVersion: string,
+): HTMLDivElement {
+  const row = el("div", "fui-version-tiles fui-rise");
+  row.style.setProperty("--fui-rise-order", "0");
+
+  const fromTile = el("div", "fui-version-tile");
+  fromTile.append(
+    el("div", "fui-version-tile-label", fromLabel),
+    el("div", "fui-version-tile-value", `v${fromVersion}`),
+  );
+
+  const toTile = el("div", "fui-version-tile fui-version-tile--next");
+  toTile.append(
+    el("div", "fui-version-tile-label", toLabel),
+    el("div", "fui-version-tile-value", `v${toVersion}`),
+  );
+
+  row.append(fromTile, svgIcon(ICONS.arrowRight, "fui-version-arrow"), toTile);
+  return row;
+}
+
+export interface VanillaWhatsNewOptions extends WhatsNewCallbacks {
+  mode: WhatsNewMode;
+  appName: string;
+  /** Optional inline SVG string or DOM node for the 40×40 app icon. */
+  appIcon?: string | Node;
+  repoUrl?: string;
+  currentVersion: string;
+  previousVersion?: string | null;
+  releases: readonly ChangelogRelease[];
+  offer?: UpdateOfferState;
+  reducedMotion?: boolean;
+  manageTooltips?: boolean;
+}
+
+export interface VanillaWhatsNewHandle {
+  element: HTMLDivElement;
+  update: (next: Partial<VanillaWhatsNewOptions>) => void;
+  destroy: () => void;
+}
+
+export function createWhatsNewModal(initial: VanillaWhatsNewOptions): VanillaWhatsNewHandle {
+  let opts: VanillaWhatsNewOptions = { ...initial };
+  let historyFilter: ChangeKind | "all" = "all";
+  let historyQuery = "";
+  const openVersions = new Set<string>(
+    initial.releases[0]?.version ? [initial.releases[0].version] : [],
+  );
+
+  const backdrop = el("div", "fui-backdrop");
+  const titleId = `fui-modal-title-${Math.random().toString(36).slice(2, 9)}`;
+
+  const openExternal = (url: string) => {
+    if (opts.onOpenExternal) {
+      opts.onOpenExternal(url);
+    } else {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+  };
+
+  let detachTooltips: (() => void) | null = null;
+  if (opts.manageTooltips !== false) {
+    detachTooltips = attachTooltipHost(backdrop);
+  }
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    if (event.target instanceof HTMLInputElement && event.target.value.length > 0) {
+      return;
+    }
+    event.preventDefault();
+    opts.onClose();
+  };
+  document.addEventListener("keydown", onKeyDown);
+
+  backdrop.addEventListener("click", (event) => {
+    if (event.target === backdrop) opts.onClose();
+  });
+
+  const renderAccordion = (
+    releases: readonly ChangelogRelease[],
+    currentVer: string | undefined,
+    onAfterToggle: () => void,
+  ): HTMLDivElement => {
+    const acc = el("div", "fui-accordion");
+    for (const release of releases) {
+      const row = el("div", "fui-acc-row");
+      const isOpen = openVersions.has(release.version);
+      const panelId = `fui-vacc-${release.version.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+
+      const trigger = el("button", "fui-acc-trigger");
+      trigger.type = "button";
+      trigger.setAttribute("aria-expanded", String(isOpen));
+      trigger.setAttribute("aria-controls", panelId);
+      trigger.appendChild(svgIcon(ICONS.chevronRight, "fui-acc-chevron"));
+      trigger.appendChild(el("span", "fui-acc-version", `v${release.version}`));
+      if (currentVer && release.version === currentVer) {
+        trigger.appendChild(el("span", "fui-current-badge", "Current"));
+      }
+      if (release.date) {
+        trigger.appendChild(el("span", "fui-acc-date", release.date));
+      }
+      const count = countReleaseChanges(release);
+      trigger.appendChild(
+        el("span", "fui-acc-count", `${count} ${count === 1 ? "change" : "changes"}`),
+      );
+
+      const panel = el("div", "fui-acc-panel");
+      panel.id = panelId;
+      panel.dataset.open = String(isOpen);
+      const inner = el("div", "fui-acc-inner");
+      const content = el("div", "fui-acc-content");
+      content.appendChild(createReleaseBody(release, false, 0, openExternal));
+      inner.appendChild(content);
+      panel.appendChild(inner);
+
+      trigger.addEventListener("click", () => {
+        if (openVersions.has(release.version)) openVersions.delete(release.version);
+        else openVersions.add(release.version);
+        const nowOpen = openVersions.has(release.version);
+        trigger.setAttribute("aria-expanded", String(nowOpen));
+        panel.dataset.open = String(nowOpen);
+        onAfterToggle();
+      });
+
+      row.append(trigger, panel);
+      acc.appendChild(row);
+    }
+    return acc;
+  };
+
+  const render = (restoreSearchSelection?: number | null) => {
+    if (opts.reducedMotion) backdrop.dataset.fuiReducedMotion = "true";
+    else delete backdrop.dataset.fuiReducedMotion;
+
+    backdrop.innerHTML = "";
+
+    const modal = el("div", "fui-modal");
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-labelledby", titleId);
+
+    // Header
+    const head = el("div", "fui-modal-head");
+    if (opts.appIcon) {
+      const iconWrap = el("span", "fui-modal-icon");
+      if (typeof opts.appIcon === "string") iconWrap.innerHTML = opts.appIcon;
+      else iconWrap.appendChild(opts.appIcon.cloneNode(true));
+      head.appendChild(iconWrap);
+    }
+
+    const titles = el("div", "fui-modal-titles");
+    const singleRelease = opts.releases.length === 1 ? opts.releases[0] : null;
+    let titleText = `What's New in ${opts.appName}`;
+    let subtitleText = "";
+
+    if (opts.mode === "history") {
+      titleText = `${opts.appName} Changelog`;
+      subtitleText = `${opts.releases.length} ${opts.releases.length === 1 ? "release" : "releases"} · Running v${opts.currentVersion}`;
+    } else if (opts.mode === "offer" && opts.offer) {
+      const map: Record<UpdateOfferState["phase"], string> = {
+        available: `Update Available — ${opts.appName}`,
+        downloading: `Downloading ${opts.appName} v${opts.offer.targetVersion}…`,
+        ready: `Ready to Install v${opts.offer.targetVersion}`,
+        portable: "Update Available (Portable)",
+        failed: "Update Failed",
+      };
+      titleText = map[opts.offer.phase];
+      const channel = opts.offer.channel ?? "Stable";
+      subtitleText = opts.offer.releaseDate
+        ? `${channel} · Released ${opts.offer.releaseDate}`
+        : channel;
+    } else if (singleRelease) {
+      subtitleText = singleRelease.date
+        ? `Version ${singleRelease.version} · Released ${singleRelease.date}`
+        : `Version ${singleRelease.version}`;
+    } else if (opts.releases.length > 1) {
+      subtitleText = opts.previousVersion
+        ? `${opts.releases.length} releases since v${opts.previousVersion}`
+        : `${opts.releases.length} releases`;
+    }
+
+    const titleEl = el("h2", "fui-modal-title", titleText);
+    titleEl.id = titleId;
+    titles.appendChild(titleEl);
+    if (subtitleText) {
+      titles.appendChild(el("p", "fui-modal-subtitle", subtitleText));
+    }
+
+    const closeIconBtn = el("button", "fui-btn fui-btn-ghost fui-btn-icon");
+    closeIconBtn.type = "button";
+    closeIconBtn.setAttribute("aria-label", "Close");
+    closeIconBtn.setAttribute("data-tooltip", "Close (Esc)");
+    closeIconBtn.appendChild(svgIcon(ICONS.close));
+    closeIconBtn.addEventListener("click", () => opts.onClose());
+
+    head.append(titles, closeIconBtn);
+    modal.appendChild(head);
+
+    // History toolbar
+    const filteredHistory =
+      opts.mode === "history" ? filterReleases(opts.releases, historyFilter, historyQuery) : [];
+    let toggleAllBtn: HTMLButtonElement | null = null;
+    const syncToggleAllLabel = (list: readonly ChangelogRelease[]) => {
+      if (!toggleAllBtn) return;
+      const allOpen = list.length > 0 && list.every((r) => openVersions.has(r.version));
+      toggleAllBtn.innerHTML = "";
+      toggleAllBtn.append(
+        svgIcon(allOpen ? ICONS.collapseAll : ICONS.expandAll),
+        el("span", undefined, allOpen ? "Collapse All" : "Expand All"),
+      );
+    };
+
+    let searchInputRef: HTMLInputElement | null = null;
+    if (opts.mode === "history") {
+      const toolbar = el("div", "fui-modal-toolbar");
+      const topRow = el("div", "fui-modal-toolbar-row");
+      const searchWrap = el("div", "fui-search-wrap");
+      searchWrap.appendChild(svgIcon(ICONS.search, "fui-search-icon"));
+      const searchInput = el("input", "fui-search-input");
+      searchInput.type = "search";
+      searchInput.value = historyQuery;
+      searchInput.placeholder = "Search Versions or Changes…";
+      searchInput.setAttribute("aria-label", "Search Versions or Changes");
+      searchInput.addEventListener("input", () => {
+        historyQuery = searchInput.value;
+        render(searchInput.selectionStart);
+      });
+      searchInputRef = searchInput;
+      searchWrap.appendChild(searchInput);
+
+      toggleAllBtn = el("button", "fui-btn fui-btn-ghost fui-btn-sm");
+      toggleAllBtn.type = "button";
+      toggleAllBtn.disabled = filteredHistory.length === 0;
+      syncToggleAllLabel(filteredHistory);
+      toggleAllBtn.addEventListener("click", () => {
+        const allOpen =
+          filteredHistory.length > 0 && filteredHistory.every((r) => openVersions.has(r.version));
+        openVersions.clear();
+        if (!allOpen) filteredHistory.forEach((r) => openVersions.add(r.version));
+        render();
+      });
+
+      topRow.append(searchWrap, toggleAllBtn);
+
+      const filterRow = el("div", "fui-filter-row");
+      filterRow.setAttribute("role", "group");
+      filterRow.setAttribute("aria-label", "Filter by Category");
+      for (const option of FILTER_OPTIONS) {
+        const chip = el(
+          "button",
+          `fui-filter-chip ${option === "all" ? "" : `fui-kind-${option}`}`,
+        );
+        chip.type = "button";
+        chip.setAttribute("aria-pressed", String(historyFilter === option));
+        if (option !== "all") {
+          const dot = el("span", "fui-kind-dot");
+          dot.setAttribute("aria-hidden", "true");
+          chip.appendChild(dot);
+        }
+        chip.appendChild(el("span", undefined, option === "all" ? "All" : KIND_LABELS[option]));
+        chip.addEventListener("click", () => {
+          historyFilter = option;
+          render();
+        });
+        filterRow.appendChild(chip);
+      }
+
+      toolbar.append(topRow, filterRow);
+      modal.appendChild(toolbar);
+    }
+
+    // Body
+    const body = el("div", "fui-modal-body");
+
+    if (opts.mode === "post-update") {
+      if (opts.previousVersion) {
+        body.appendChild(
+          createVersionTiles("Previous", opts.previousVersion, "Current", opts.currentVersion),
+        );
+      }
+
+      if (opts.releases.length === 0) {
+        const empty = el("div", "fui-empty");
+        empty.append(
+          svgIcon(ICONS.history, "fui-empty-icon"),
+          el("p", "fui-empty-title", "No Release Notes Yet"),
+          el("p", "fui-empty-desc", "This build does not have changelog entries to display."),
+        );
+        body.appendChild(empty);
+      } else if (opts.releases.length > 1) {
+        const summaryBar = el("div", "fui-summary-bar fui-rise");
+        summaryBar.style.setProperty("--fui-rise-order", "1");
+        const pills = el("div", "fui-pill-list");
+        for (const item of summarizeKinds(opts.releases)) {
+          pills.appendChild(createKindPill(item.kind, item.label, item.count));
+        }
+        toggleAllBtn = el("button", "fui-btn fui-btn-ghost fui-btn-sm");
+        toggleAllBtn.type = "button";
+        syncToggleAllLabel(opts.releases);
+        toggleAllBtn.addEventListener("click", () => {
+          const allOpen = opts.releases.every((r) => openVersions.has(r.version));
+          openVersions.clear();
+          if (!allOpen) opts.releases.forEach((r) => openVersions.add(r.version));
+          render();
+        });
+        summaryBar.append(pills, toggleAllBtn);
+        body.appendChild(summaryBar);
+
+        const accWrap = el("div", "fui-rise");
+        accWrap.style.setProperty("--fui-rise-order", "2");
+        accWrap.appendChild(
+          renderAccordion(opts.releases, opts.currentVersion, () =>
+            syncToggleAllLabel(opts.releases),
+          ),
+        );
+        body.appendChild(accWrap);
+      } else if (singleRelease) {
+        const wrap = opts.previousVersion ? el("div", "fui-divider-top") : el("div");
+        wrap.appendChild(
+          createReleaseBody(singleRelease, true, opts.previousVersion ? 1 : 0, openExternal),
+        );
+        body.appendChild(wrap);
+      }
+    } else if (opts.mode === "history") {
+      if (filteredHistory.length === 0) {
+        const empty = el("div", "fui-empty");
+        empty.append(
+          svgIcon(ICONS.search, "fui-empty-icon"),
+          el("p", "fui-empty-title", "No Matching Releases"),
+          el(
+            "p",
+            "fui-empty-desc",
+            "Try another search term or clear your category filter to see all versions.",
+          ),
+        );
+        if (historyFilter !== "all" || historyQuery.trim().length > 0) {
+          const clearBtn = el("button", "fui-btn fui-btn-secondary fui-btn-sm", "Clear Filters");
+          clearBtn.type = "button";
+          clearBtn.addEventListener("click", () => {
+            historyFilter = "all";
+            historyQuery = "";
+            render();
+          });
+          empty.appendChild(clearBtn);
+        }
+        body.appendChild(empty);
+      } else {
+        body.appendChild(
+          renderAccordion(filteredHistory, opts.currentVersion, () =>
+            syncToggleAllLabel(filteredHistory),
+          ),
+        );
+      }
+    } else if (opts.mode === "offer" && opts.offer) {
+      const offer = opts.offer;
+      body.appendChild(
+        createVersionTiles("Current", opts.currentVersion, "Next", offer.targetVersion),
+      );
+
+      const facts = el("div", "fui-facts fui-rise");
+      facts.style.setProperty("--fui-rise-order", "1");
+      if (offer.sizeBytes !== undefined && offer.sizeBytes !== null) {
+        const sizeFact = el("span", "fui-fact");
+        sizeFact.append(svgIcon(ICONS.package), el("span", undefined, formatBytes(offer.sizeBytes)));
+        facts.appendChild(sizeFact);
+      }
+      if (offer.sourceLabel) {
+        const srcFact = el("span", "fui-fact");
+        srcFact.append(svgIcon(ICONS.globe), el("span", undefined, offer.sourceLabel));
+        facts.appendChild(srcFact);
+      }
+      if (offer.phase === "ready") {
+        const verified = el("span", "fui-fact fui-fact--verified");
+        verified.append(svgIcon(ICONS.shield), el("span", undefined, "Signature Verified"));
+        facts.appendChild(verified);
+      }
+      body.appendChild(facts);
+
+      if (offer.phase === "downloading") {
+        const progWrap = el("div", "fui-progress-wrap fui-rise");
+        progWrap.style.setProperty("--fui-rise-order", "2");
+        const track = el("div", "fui-progress-track");
+        const total = offer.sizeBytes ?? null;
+        const received = offer.downloadedBytes ?? 0;
+        const hasTotal = total !== null && total > 0;
+        const pct = hasTotal ? Math.min(100, Math.round((received / total) * 100)) : null;
+        const fill = el(
+          "div",
+          pct === null ? "fui-progress-fill fui-progress-fill--indeterminate" : "fui-progress-fill",
+        );
+        if (pct !== null) fill.style.width = `${pct}%`;
+        track.appendChild(fill);
+        const meta = el("div", "fui-progress-meta");
+        meta.append(
+          el("span", undefined, "Downloading package…"),
+          el(
+            "span",
+            undefined,
+            hasTotal
+              ? `${formatBytes(received)} / ${formatBytes(total)} (${pct}%)`
+              : formatBytes(received),
+          ),
+        );
+        progWrap.append(track, meta);
+        body.appendChild(progWrap);
+      }
+
+      if (offer.phase === "failed") {
+        const err = el("div", "fui-status-error fui-rise");
+        err.setAttribute("role", "alert");
+        err.style.setProperty("--fui-rise-order", "2");
+        const txt = el("div");
+        txt.appendChild(
+          el(
+            "div",
+            undefined,
+            offer.errorMessage ?? "Couldn't reach GitHub. Check your connection, then try again.",
+          ),
+        );
+        if (offer.errorDetail) {
+          txt.appendChild(el("div", "fui-status-error-detail", offer.errorDetail));
+        }
+        err.append(svgIcon(ICONS.alertCircle, "fui-status-error-icon"), txt);
+        body.appendChild(err);
+      }
+
+      if (offer.phase === "portable") {
+        body.appendChild(
+          el(
+            "p",
+            "fui-hint",
+            "Portable builds cannot replace themselves in place. Download the release archive and swap the files using your build script.",
+          ),
+        );
+      }
+
+      if (singleRelease) {
+        const wrap = el("div", "fui-divider-top");
+        wrap.appendChild(createReleaseBody(singleRelease, true, 3, openExternal));
+        body.appendChild(wrap);
+      } else if (opts.releases.length > 1) {
+        const wrap = el("div", "fui-divider-top");
+        wrap.appendChild(
+          renderAccordion(opts.releases, offer.targetVersion, () => undefined),
+        );
+        body.appendChild(wrap);
+      }
+    }
+
+    modal.appendChild(body);
+
+    // Footer
+    const foot = el("div", "fui-modal-foot");
+    const leftGroup = el("div", "fui-modal-foot-group");
+    if (opts.repoUrl) {
+      const ghBtn = el("button", "fui-btn fui-btn-ghost fui-btn-sm");
+      ghBtn.type = "button";
+      ghBtn.setAttribute("data-tooltip", `Open ${opts.repoUrl.replace(/\/$/, "")}/releases`);
+      ghBtn.append(svgIcon(ICONS.external), el("span", undefined, "View on GitHub"));
+      ghBtn.addEventListener("click", () =>
+        openExternal(`${opts.repoUrl!.replace(/\/$/, "")}/releases`),
+      );
+      leftGroup.appendChild(ghBtn);
+    }
+    if (opts.mode === "post-update" && opts.onOpenHistory) {
+      const histBtn = el("button", "fui-btn fui-btn-ghost fui-btn-sm");
+      histBtn.type = "button";
+      histBtn.setAttribute("data-tooltip", "Browse every past version");
+      histBtn.append(svgIcon(ICONS.history), el("span", undefined, "Full Changelog"));
+      histBtn.addEventListener("click", () => opts.onOpenHistory?.());
+      leftGroup.appendChild(histBtn);
+    }
+
+    const rightGroup = el("div", "fui-modal-foot-group");
+    if (opts.mode === "offer" && opts.offer) {
+      const phase = opts.offer.phase;
+      if (phase === "available") {
+        const later = el("button", "fui-btn fui-btn-ghost", "Later");
+        later.type = "button";
+        later.addEventListener("click", () => opts.onClose());
+        const install = el("button", "fui-btn fui-btn-primary", "Install & Restart");
+        install.type = "button";
+        install.addEventListener("click", () => opts.onInstallUpdate?.());
+        rightGroup.append(later, install);
+      } else if (phase === "downloading") {
+        const cancel = el("button", "fui-btn fui-btn-secondary", "Cancel");
+        cancel.type = "button";
+        cancel.addEventListener("click", () => (opts.onCancelDownload ?? opts.onClose)());
+        rightGroup.appendChild(cancel);
+      } else if (phase === "ready") {
+        const later = el("button", "fui-btn fui-btn-ghost", "Later");
+        later.type = "button";
+        later.addEventListener("click", () => opts.onClose());
+        const restart = el("button", "fui-btn fui-btn-primary", "Restart & Install");
+        restart.type = "button";
+        restart.addEventListener("click", () => opts.onInstallUpdate?.());
+        rightGroup.append(later, restart);
+      } else if (phase === "portable") {
+        const later = el("button", "fui-btn fui-btn-ghost", "Later");
+        later.type = "button";
+        later.addEventListener("click", () => opts.onClose());
+        const dl = el("button", "fui-btn fui-btn-primary");
+        dl.type = "button";
+        dl.setAttribute("data-tooltip", "Opens the GitHub release asset page");
+        dl.append(svgIcon(ICONS.external), el("span", undefined, "Download Release"));
+        dl.addEventListener("click", () => {
+          if (opts.repoUrl && opts.offer) {
+            openExternal(`${opts.repoUrl.replace(/\/$/, "")}/releases/tag/v${opts.offer.targetVersion}`);
+          } else {
+            opts.onInstallUpdate?.();
+          }
+        });
+        rightGroup.append(later, dl);
+      } else {
+        const close = el("button", "fui-btn fui-btn-ghost", "Close");
+        close.type = "button";
+        close.addEventListener("click", () => opts.onClose());
+        const retry = el("button", "fui-btn fui-btn-primary", "Retry");
+        retry.type = "button";
+        retry.addEventListener("click", () => (opts.onRetryUpdate ?? opts.onInstallUpdate)?.());
+        rightGroup.append(close, retry);
+      }
+    } else {
+      const close = el("button", "fui-btn fui-btn-primary", "Close");
+      close.type = "button";
+      close.addEventListener("click", () => opts.onClose());
+      rightGroup.appendChild(close);
+    }
+
+    foot.append(leftGroup, rightGroup);
+    modal.appendChild(foot);
+    backdrop.appendChild(modal);
+
+    if (searchInputRef && restoreSearchSelection !== undefined) {
+      searchInputRef.focus();
+      if (restoreSearchSelection !== null) {
+        searchInputRef.setSelectionRange(restoreSearchSelection, restoreSearchSelection);
+      }
+    }
+  };
+
+  render();
+
+  return {
+    element: backdrop,
+    update(next) {
+      opts = { ...opts, ...next };
+      render();
+    },
+    destroy() {
+      document.removeEventListener("keydown", onKeyDown);
+      detachTooltips?.();
+      backdrop.remove();
+    },
+  };
+}
+
+export function mountWhatsNewModal(
+  container: HTMLElement,
+  options: VanillaWhatsNewOptions,
+): VanillaWhatsNewHandle {
+  const handle = createWhatsNewModal(options);
+  container.appendChild(handle.element);
+  return handle;
+}
+
+export interface VanillaAboutRowOptions {
+  appName: string;
+  appIcon?: string | Node;
+  version: string;
+  hasUnseen?: boolean;
+  autoOpen: boolean;
+  onOpenWhatsNew: () => void;
+  onToggleAutoOpen: (nextValue: boolean) => void;
+}
+
+export function createWhatsNewAboutRow(opts: VanillaAboutRowOptions): HTMLDivElement {
+  const card = el("div", "fui-about-card");
+  const top = el("div", "fui-about-top");
+
+  if (opts.appIcon) {
+    const iconWrap = el("span", "fui-modal-icon");
+    if (typeof opts.appIcon === "string") iconWrap.innerHTML = opts.appIcon;
+    else iconWrap.appendChild(opts.appIcon.cloneNode(true));
+    top.appendChild(iconWrap);
+  }
+
+  const info = el("div", "fui-about-info");
+  info.append(
+    el("div", "fui-about-name", opts.appName),
+    el("div", "fui-about-version", `Version ${opts.version}`),
+  );
+
+  const btnWrap = el("span", "fui-btn-wrap");
+  const btn = el("button", "fui-btn fui-btn-secondary fui-btn-sm");
+  btn.type = "button";
+  btn.setAttribute("data-tooltip", `Open ${opts.appName} What's New`);
+  btn.append(svgIcon(ICONS.sparkles), el("span", undefined, "What's New"));
+  btn.addEventListener("click", () => opts.onOpenWhatsNew());
+  btnWrap.appendChild(btn);
+  if (opts.hasUnseen) {
+    const dot = el("span", "fui-unseen-dot");
+    dot.setAttribute("aria-label", "Unseen updates");
+    btnWrap.appendChild(dot);
+  }
+
+  top.append(info, btnWrap);
+
+  const toggleRow = el("div", "fui-about-toggle-row");
+  const textWrap = el("div");
+  textWrap.append(
+    el("div", "fui-about-toggle-title", "Show What's New After Updating"),
+    el(
+      "div",
+      "fui-about-toggle-desc",
+      "When off, shows a quiet toast instead of opening the modal.",
+    ),
+  );
+
+  let autoOpen = opts.autoOpen;
+  const sw = el("button", "fui-switch");
+  sw.type = "button";
+  sw.setAttribute("role", "switch");
+  sw.setAttribute("aria-checked", String(autoOpen));
+  sw.setAttribute("aria-label", "Show What's New After Updating");
+  sw.appendChild(el("span", "fui-switch-thumb"));
+  sw.addEventListener("click", () => {
+    autoOpen = !autoOpen;
+    sw.setAttribute("aria-checked", String(autoOpen));
+    opts.onToggleAutoOpen(autoOpen);
+  });
+
+  toggleRow.append(textWrap, sw);
+  card.append(top, toggleRow);
+  return card;
+}
+
+export interface VanillaFallbackToastOptions {
+  currentVersion: string;
+  previousVersion?: string | null;
+  onOpenWhatsNew: () => void;
+  onDismiss: () => void;
+}
+
+export function createWhatsNewFallbackToast(opts: VanillaFallbackToastOptions): HTMLDivElement {
+  const toast = el("div", "fui-toast");
+  toast.setAttribute("role", "status");
+  toast.setAttribute("aria-live", "polite");
+
+  const body = el("div", "fui-toast-body");
+  body.append(
+    el("div", "fui-toast-title fui-tabular", `Updated to v${opts.currentVersion}`),
+    el(
+      "div",
+      "fui-toast-desc",
+      opts.previousVersion
+        ? `See what changed since v${opts.previousVersion}.`
+        : "See what changed in this version.",
+    ),
+  );
+  const actions = el("div", "fui-toast-actions");
+  const openBtn = el("button", "fui-btn fui-btn-secondary fui-btn-sm", "What's New");
+  openBtn.type = "button";
+  openBtn.addEventListener("click", () => opts.onOpenWhatsNew());
+  actions.appendChild(openBtn);
+  body.appendChild(actions);
+
+  const dismissBtn = el("button", "fui-btn fui-btn-ghost fui-btn-icon");
+  dismissBtn.type = "button";
+  dismissBtn.setAttribute("aria-label", "Dismiss");
+  dismissBtn.setAttribute("data-tooltip", "Dismiss");
+  dismissBtn.appendChild(svgIcon(ICONS.close));
+  dismissBtn.addEventListener("click", () => opts.onDismiss());
+
+  toast.append(svgIcon(ICONS.checkCircle, "fui-toast-icon"), body, dismissBtn);
+  return toast;
+}

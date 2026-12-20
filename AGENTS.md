@@ -1,0 +1,24 @@
+---
+type: Agent Instructions
+---
+# Fuzen-UI
+
+Shared UI package (`@fuzen/ui`) consumed by Fuzen's web-tech apps as a pinned GitHub Release tarball (`.tgz`) or Git tag.
+
+## Architecture
+
+- **Zero runtime dependencies** (`dependencies: {}`). React 19 is an optional peer dependency so non-React apps can import `@fuzen/ui/core`, `@fuzen/ui/vanilla`, and `@fuzen/ui/styles.css`.
+- **No Tailwind requirement**: all styles live in `src/styles/styles.css` using `--fui-*` CSS variables and `light-dark(...)`.
+- **Explicit `.js` extensions** on relative imports inside `src/` so emitted ESM works cleanly everywhere.
+- **Design reference**: follows the workspace `DESIGN.md` (solid Surface by default, Argus Semantic category hues, custom `data-tooltip` tooltips — never native `title=`).
+- **Changelog entries**: write entries as `**Label** - Definition` (never `**Label**: definition`).
+
+## Verification
+
+Run before committing or tagging a release:
+
+```bash
+npm run check
+```
+
+(`typecheck` + `lint` + `test` + `build`).

@@ -1,0 +1,78 @@
+import { describe, expect, it, vi } from "vitest";
+import { parseChangelog } from "../src/core/index.js";
+import {
+  createWhatsNewAboutRow,
+  createWhatsNewFallbackToast,
+  mountWhatsNewModal,
+} from "../src/vanilla/index.js";
+
+const releases = parseChangelog(`
+## 0.9.0 · 2026-12-20
+
+### Features
+
+- **Format Toolbar** - Filters toolbar actions for Steam and Nexus.
+
+### Fixed
+
+- **Quote Gap**: Keeps single-line spacing on export.
+`);
+
+describe("Vanilla renderers", () => {
+  it("mounts modal, renders hyphen bullet rows, handles Escape, has zero title=, and cleans up", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const onClose = vi.fn();
+
+    const handle = mountWhatsNewModal(host, {
+      mode: "post-update",
+      appName: "Markdown BBCode",
+      currentVersion: "0.9.0",
+      previousVersion: "0.8.3",
+      releases,
+      onClose,
+    });
+
+    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(host.querySelectorAll("[title]")).toHaveLength(0);
+    const row = host.querySelector(".fui-note-content");
+    expect(row?.textContent).toBe("Quote Gap - Keeps single-line spacing on export.");
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    handle.destroy();
+    expect(host.childElementCount).toBe(0);
+    host.remove();
+  });
+
+  it("supports About row toggle and fallback toast actions", () => {
+    const onOpen = vi.fn();
+    const onToggle = vi.fn();
+    const onDismiss = vi.fn();
+
+    const about = createWhatsNewAboutRow({
+      appName: "Markdown BBCode",
+      version: "0.9.0",
+      hasUnseen: true,
+      autoOpen: true,
+      onOpenWhatsNew: onOpen,
+      onToggleAutoOpen: onToggle,
+    });
+    const sw = about.querySelector('[role="switch"]') as HTMLButtonElement;
+    sw.click();
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+    expect(onToggle).toHaveBeenCalledWith(false);
+
+    const toast = createWhatsNewFallbackToast({
+      currentVersion: "0.9.0",
+      previousVersion: "0.8.3",
+      onOpenWhatsNew: onOpen,
+      onDismiss,
+    });
+    (toast.querySelector(".fui-btn-secondary") as HTMLButtonElement).click();
+    (toast.querySelector('[aria-label="Dismiss"]') as HTMLButtonElement).click();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+});
