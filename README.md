@@ -14,6 +14,12 @@ Shared UI core, token-mapped CSS, React 19 components, and vanilla DOM renderers
 
 ## Install (Pinned Release Tarball)
 
+On npm 12+, add `allow-remote=root` to your consuming project's `.npmrc` so npm permits direct URL dependencies from `package.json` while keeping transitive remote URLs blocked:
+
+```ini
+allow-remote=root
+```
+
 ```json
 {
   "dependencies": {
