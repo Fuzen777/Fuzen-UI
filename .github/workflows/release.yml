@@ -1,9 +1,12 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to publish (e.g. v0.2.0). Leave empty for a dry-run build from main."
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -13,21 +16,73 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+
+      - name: Verify Version
+        id: version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ -n "$INPUT_TAG" ] && [ "$INPUT_TAG" != "v$VERSION" ]; then
+            echo "Tag $INPUT_TAG does not match package.json version $VERSION" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - run: npm ci
       - run: npm run check
       - run: npm run pack:release
+
+      - name: Upload Artifact (Dry Run)
+        if: ${{ inputs.tag == '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzen-ui-${{ steps.version.outputs.version }}
+          path: fuzen-ui-*.tgz
+          if-no-files-found: error
+
+      - name: Extract Release Notes
+        if: ${{ inputs.tag != '' }}
+        id: notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const version = process.env.VERSION;
+            const md = fs.readFileSync("CHANGELOG.md", "utf8").replace(/\r\n/g, "\n");
+            const escaped = version.replace(/\./g, "\\.");
+            const match = md.match(new RegExp("^## " + escaped + "(?:\\s.*)?\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))", "m"));
+            if (match && match[1].trim()) {
+              fs.writeFileSync("release-notes.md", match[1].trim().replace(/^### /gm, "## ") + "\n");
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "has_notes=true\n");
+            } else {
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "has_notes=false\n");
+            }
+          '
+
       - name: Upload Release Asset
+        if: ${{ inputs.tag != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.tag }}
+          HAS_NOTES: ${{ steps.notes.outputs.has_notes }}
         run: |
           TARBALL=$(ls fuzen-ui-*.tgz | head -n 1)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$TARBALL" --clobber
+            if [ "$HAS_NOTES" = "true" ]; then
+              gh release edit "$TAG" --notes-file release-notes.md
+            fi
+          elif [ "$HAS_NOTES" = "true" ]; then
+            gh release create "$TAG" "$TARBALL" --verify-tag --title "$TAG" --notes-file release-notes.md
           else
-            gh release create "$TAG" "$TARBALL" --title "$TAG" --generate-notes
+            gh release create "$TAG" "$TARBALL" --verify-tag --title "$TAG" --generate-notes
           fi

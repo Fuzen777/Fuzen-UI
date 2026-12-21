@@ -1,4 +1,5 @@
 export type ChangeKind =
+  | "recap"
   | "feature"
   | "improved"
   | "fix"
@@ -7,6 +8,7 @@ export type ChangeKind =
   | "known";
 
 export const KIND_ORDER: readonly ChangeKind[] = [
+  "recap",
   "feature",
   "improved",
   "fix",
@@ -16,6 +18,7 @@ export const KIND_ORDER: readonly ChangeKind[] = [
 ] as const;
 
 export const KIND_LABELS: Record<ChangeKind, string> = {
+  recap: "Recap",
   feature: "Features",
   improved: "Improved",
   fix: "Fixed",

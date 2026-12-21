@@ -96,6 +96,10 @@ First intro paragraph.
 
 - **Feature One** - Added widget.
 
+### Recap
+
+- **Major Milestone** - Everything rebuilt cleanly.
+
 ### New
 
 - **Feature Two** - Added shortcut.
@@ -107,8 +111,8 @@ First intro paragraph.
 
     expect(body.notice).toBe("This release requires extension 0.5.13 or newer.");
     expect(body.intro).toEqual(["First intro paragraph."]);
-    expect(body.groups.map((g) => g.kind)).toEqual(["feature", "fix", "breaking"]);
-    expect(body.groups[0].items).toHaveLength(2);
+    expect(body.groups.map((g) => g.kind)).toEqual(["recap", "feature", "fix", "breaking"]);
+    expect(body.groups[1].items).toHaveLength(2);
   });
 
   it("does not treat a mixed bold paragraph as a standalone notice", () => {
@@ -209,6 +213,7 @@ describe("parseChangelog & slicing", () => {
 
 describe("helpers", () => {
   it("normalizes category headings", () => {
+    expect(normalizeKind("Recap")).toBe("recap");
     expect(normalizeKind("Added")).toBe("feature");
     expect(normalizeKind("Performance")).toBe("improved");
     expect(normalizeKind("Bug Fixes")).toBe("fix");
@@ -260,6 +265,9 @@ describe("helpers", () => {
 
   it("summarizes, filters, and formats bytes", () => {
     const releases = parseChangelog(`
+## 1.0.0 · 2026-12-21
+### Recap
+- **Unified Flow** - One release workflow across all apps.
 ## 0.2.0 · 2026-12-20
 ### Features
 - **Alpha** - Added search.
@@ -270,6 +278,7 @@ describe("helpers", () => {
 - **Gamma** - Fixed typo.
 `);
     expect(summarizeKinds(releases)).toEqual([
+      { kind: "recap", label: "Recap", count: 1 },
       { kind: "feature", label: "Features", count: 1 },
       { kind: "fix", label: "Fixed", count: 2 },
     ]);

@@ -598,6 +598,7 @@
 }
 
 /* Semantic kind color binding */
+.fui-kind-recap { --fui-kind-color: var(--fui-sig-text); }
 .fui-kind-feature { --fui-kind-color: var(--fui-cat-feature); }
 .fui-kind-improved { --fui-kind-color: var(--fui-cat-improved); }
 .fui-kind-fix { --fui-kind-color: var(--fui-cat-fix); }
@@ -632,13 +633,15 @@
 }
 
 @container (max-width: 559px) {
-  .fui-feature-grid {
+  .fui-feature-grid,
+  .fui-recap-grid {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 559px) {
-  .fui-feature-grid {
+  .fui-feature-grid,
+  .fui-recap-grid {
     grid-template-columns: 1fr;
   }
   .fui-modal-head,
@@ -709,6 +712,163 @@
 
 .fui-feature-card:hover .fui-feature-card-body {
   color: var(--fui-fg);
+}
+
+/* Major release Recap drawer (Option C + C2 Surface Mini-Cards, expanded by default) */
+.fui-recap-drawer {
+  border-radius: 10px;
+  border: 1px solid var(--fui-border);
+  background: color-mix(in srgb, var(--fui-control) 42%, var(--fui-surface));
+  overflow: hidden;
+}
+
+.fui-recap-drawer-top {
+  height: 2px;
+  background: linear-gradient(90deg, var(--fui-sig-fill), color-mix(in srgb, var(--fui-sig-text) 25%, transparent));
+}
+
+.fui-recap-drawer-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  background: transparent;
+  border: none;
+  color: var(--fui-fg);
+  font-family: var(--fui-font-sans);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 140ms ease;
+}
+
+.fui-recap-drawer-head:hover {
+  background: color-mix(in srgb, var(--fui-control) 75%, transparent);
+}
+
+.fui-recap-drawer-head:focus-visible {
+  outline: 2px solid var(--fui-sig-fill);
+  outline-offset: -2px;
+}
+
+.fui-recap-drawer-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.fui-recap-drawer-caption {
+  font-size: 12px;
+  color: var(--fui-fg-secondary);
+}
+
+.fui-recap-drawer-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--fui-fg-muted);
+  flex-shrink: 0;
+}
+
+.fui-recap-drawer-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms var(--fui-ease);
+}
+
+.fui-recap-drawer-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.fui-recap-drawer-inner {
+  overflow: hidden;
+}
+
+.fui-recap-drawer-body {
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--fui-border-soft);
+}
+
+.fui-recap-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fui-recap-card {
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--fui-border-soft);
+  background: var(--fui-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 160ms var(--fui-ease), background-color 160ms var(--fui-ease);
+}
+
+.fui-recap-card:hover {
+  border-color: var(--fui-sig-border);
+  background: color-mix(in srgb, var(--fui-sig-text) 3%, var(--fui-surface));
+}
+
+.fui-recap-card-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.fui-recap-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: var(--fui-sig-text);
+  flex-shrink: 0;
+}
+
+.fui-recap-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--fui-fg);
+  overflow-wrap: anywhere;
+}
+
+.fui-recap-card-body {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--fui-fg-secondary);
+  padding-left: 12px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.fui-recap-card--unlabeled {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--fui-fg);
+}
+
+.fui-recap-card--unlabeled .fui-recap-dot {
+  margin-top: 7px;
+}
+
+.fui-recap-card--unlabeled .fui-recap-card-text {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 
 /* Dot-bulleted rows with dot halo & negative margin hover */
@@ -1148,6 +1308,9 @@
 [data-fui-reduced-motion="true"] .fui-acc-chevron,
 [data-fui-reduced-motion="true"] .fui-feature-card,
 [data-fui-reduced-motion="true"] .fui-feature-card::before,
+[data-fui-reduced-motion="true"] .fui-recap-drawer-head,
+[data-fui-reduced-motion="true"] .fui-recap-drawer-panel,
+[data-fui-reduced-motion="true"] .fui-recap-card,
 [data-fui-reduced-motion="true"] .fui-note-row,
 [data-fui-reduced-motion="true"] .fui-note-dot::after,
 [data-fui-reduced-motion="true"] .fui-progress-fill,
@@ -1167,6 +1330,9 @@
   .fui-acc-chevron,
   .fui-feature-card,
   .fui-feature-card::before,
+  .fui-recap-drawer-head,
+  .fui-recap-drawer-panel,
+  .fui-recap-card,
   .fui-note-row,
   .fui-note-dot::after,
   .fui-progress-fill,

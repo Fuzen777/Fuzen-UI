@@ -23,7 +23,7 @@ allow-remote=root
 ```json
 {
   "dependencies": {
-    "@fuzen/ui": "https://github.com/Fuzen777/Fuzen-UI/releases/download/v0.1.0/fuzen-ui-0.1.0.tgz"
+    "@fuzen/ui": "https://github.com/Fuzen777/Fuzen-UI/releases/download/v0.2.0/fuzen-ui-0.2.0.tgz"
   }
 }
 ```

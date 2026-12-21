@@ -207,7 +207,87 @@ describe("WhatsNewModal (React)", () => {
     expect(screen.getByLabelText("Unseen updates")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Show What's New After Updating" }));
     expect(onToggle).toHaveBeenCalledWith(false);
+    expect(screen.getByRole("button", { name: "Dismiss" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders expanded Recap Milestone Drawer with Surface Mini-Cards and legacy fallback", () => {
+    const majorReleases = parseChangelog(`
+## 1.0.0 · 2026-12-21
+
+### Recap
+
+- **Milestone One** - First big highlight.
+- Legacy unlabeled highlight line.
+
+### Features
+
+- **Added Thing** - Works cleanly.
+`);
+
+    const { container } = render(
+      <WhatsNewModal
+        mode="post-update"
+        appName="Kotodama"
+        currentVersion="1.0.0"
+        previousVersion="0.9.0"
+        releases={majorReleases}
+        onClose={() => {}}
+      />,
+    );
+
+    const drawerToggle = screen.getByRole("button", { name: /Recap.*Major release highlights/i });
+    expect(drawerToggle).toHaveAttribute("aria-expanded", "true");
+    expect(drawerToggle).toHaveTextContent("Hide ▴");
+    expect(container.querySelectorAll(".fui-recap-card")).toHaveLength(2);
+    expect(container.querySelectorAll(".fui-recap-card--unlabeled")).toHaveLength(1);
+    expect(screen.getByText("Milestone One")).toBeInTheDocument();
+    expect(screen.getByText("Legacy unlabeled highlight line.")).toBeInTheDocument();
+
+    fireEvent.click(drawerToggle);
+    expect(drawerToggle).toHaveAttribute("aria-expanded", "false");
+    expect(drawerToggle).toHaveTextContent("Expand ▾");
+  });
+
+  it("shows only present category filter chips in History mode", () => {
+    const { rerender } = render(
+      <WhatsNewModal
+        mode="history"
+        appName="Tsundoku"
+        currentVersion="0.3.0"
+        releases={releases}
+        onClose={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "All" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Features" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fixed" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Upgrading" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Breaking" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Recap" })).not.toBeInTheDocument();
+
+    const withUpgradeAndRecap = parseChangelog(`
+## 1.0.0 · 2026-12-21
+### Recap
+- **Big Release** - Major update.
+### Upgrading
+- **Rescan Library** - Run a one-time scan after updating.
+`);
+
+    rerender(
+      <WhatsNewModal
+        mode="history"
+        appName="Tsundoku"
+        currentVersion="1.0.0"
+        releases={withUpgradeAndRecap}
+        onClose={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Recap" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upgrading" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Features" })).not.toBeInTheDocument();
   });
 });

@@ -17,15 +17,6 @@ import {
   type WhatsNewMode,
 } from "../core/types.js";
 
-const FILTER_OPTIONS: readonly (ChangeKind | "all")[] = [
-  "all",
-  "feature",
-  "improved",
-  "fix",
-  "breaking",
-  "upgrade",
-];
-
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className?: string,
@@ -106,6 +97,73 @@ function createReleaseBody(
   }
 
   for (const group of release.groups) {
+    if (group.kind === "recap") {
+      let isOpen = true;
+      const drawer = el("section", "fui-recap-drawer fui-kind-recap");
+      const top = el("div", "fui-recap-drawer-top");
+      top.setAttribute("aria-hidden", "true");
+
+      const panelId = `fui-recap-${Math.random().toString(36).slice(2, 9)}`;
+      const headBtn = el("button", "fui-recap-drawer-head");
+      headBtn.type = "button";
+      headBtn.setAttribute("aria-expanded", "true");
+      headBtn.setAttribute("aria-controls", panelId);
+
+      const headLeft = el("span", "fui-recap-drawer-head-left");
+      headLeft.append(
+        createKindPill("recap", group.title, group.items.length),
+        el("span", "fui-recap-drawer-caption", "Major release highlights"),
+      );
+      const toggleLabel = el("span", "fui-recap-drawer-toggle", "Hide ▴");
+      headBtn.append(headLeft, toggleLabel);
+
+      const panel = el("div", "fui-recap-drawer-panel");
+      panel.id = panelId;
+      panel.dataset.open = "true";
+      const inner = el("div", "fui-recap-drawer-inner");
+      const body = el("div", "fui-recap-drawer-body");
+      const grid = el("ul", "fui-recap-grid");
+
+      for (const item of group.items) {
+        if (item.label) {
+          const card = el("li", "fui-recap-card");
+          const cardHead = el("div", "fui-recap-card-head");
+          const dot = el("span", "fui-recap-dot");
+          dot.setAttribute("aria-hidden", "true");
+          cardHead.append(dot, el("div", "fui-recap-card-title", item.label));
+
+          const cardBody = el("div", "fui-recap-card-body");
+          appendInline(cardBody, item.body, onOpenExternal);
+          card.append(cardHead, cardBody);
+          grid.appendChild(card);
+        } else {
+          const card = el("li", "fui-recap-card fui-recap-card--unlabeled");
+          const dot = el("span", "fui-recap-dot");
+          dot.setAttribute("aria-hidden", "true");
+          const text = el("span", "fui-recap-card-text");
+          appendInline(text, item.body, onOpenExternal);
+          card.append(dot, text);
+          grid.appendChild(card);
+        }
+      }
+
+      body.appendChild(grid);
+      inner.appendChild(body);
+      panel.appendChild(inner);
+
+      headBtn.addEventListener("click", () => {
+        isOpen = !isOpen;
+        headBtn.setAttribute("aria-expanded", String(isOpen));
+        panel.dataset.open = String(isOpen);
+        toggleLabel.textContent = isOpen ? "Hide ▴" : "Expand ▾";
+      });
+
+      drawer.append(top, headBtn, panel);
+      markRise(drawer);
+      container.appendChild(drawer);
+      continue;
+    }
+
     const section = el("section", `fui-group fui-kind-${group.kind}`);
     const head = el("div", "fui-group-head");
     head.appendChild(createKindPill(group.kind, group.title, group.items.length));
@@ -351,6 +409,11 @@ export function createWhatsNewModal(initial: VanillaWhatsNewOptions): VanillaWha
     modal.appendChild(head);
 
     // History toolbar
+    const summary = summarizeKinds(opts.releases);
+    const filterOptions: (ChangeKind | "all")[] = ["all", ...summary.map((item) => item.kind)];
+    if (!filterOptions.includes(historyFilter)) {
+      historyFilter = "all";
+    }
     const filteredHistory =
       opts.mode === "history" ? filterReleases(opts.releases, historyFilter, historyQuery) : [];
     let toggleAllBtn: HTMLButtonElement | null = null;
@@ -399,7 +462,7 @@ export function createWhatsNewModal(initial: VanillaWhatsNewOptions): VanillaWha
       const filterRow = el("div", "fui-filter-row");
       filterRow.setAttribute("role", "group");
       filterRow.setAttribute("aria-label", "Filter by Category");
-      for (const option of FILTER_OPTIONS) {
+      for (const option of filterOptions) {
         const chip = el(
           "button",
           `fui-filter-chip ${option === "all" ? "" : `fui-kind-${option}`}`,

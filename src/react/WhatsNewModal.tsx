@@ -17,15 +17,6 @@ import {
 import { KindPill, ReleaseBody, SvgIcon } from "./ReleaseBody.js";
 import { VersionAccordion } from "./VersionAccordion.js";
 
-const FILTER_OPTIONS: readonly (ChangeKind | "all")[] = [
-  "all",
-  "feature",
-  "improved",
-  "fix",
-  "breaking",
-  "upgrade",
-];
-
 export interface WhatsNewModalProps extends WhatsNewCallbacks {
   open?: boolean;
   mode: WhatsNewMode;
@@ -138,12 +129,19 @@ export function WhatsNewModal({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  const filteredHistory = useMemo(
-    () => (mode === "history" ? filterReleases(releases, historyFilter, historyQuery) : []),
-    [mode, releases, historyFilter, historyQuery],
-  );
-
   const summary = useMemo(() => summarizeKinds(releases), [releases]);
+  const filterOptions: readonly (ChangeKind | "all")[] = useMemo(
+    () => ["all", ...summary.map((entry) => entry.kind)],
+    [summary],
+  );
+  const activeHistoryFilter: ChangeKind | "all" = filterOptions.includes(historyFilter)
+    ? historyFilter
+    : "all";
+
+  const filteredHistory = useMemo(
+    () => (mode === "history" ? filterReleases(releases, activeHistoryFilter, historyQuery) : []),
+    [mode, releases, activeHistoryFilter, historyQuery],
+  );
 
   if (!open) return null;
 
@@ -390,8 +388,8 @@ export function WhatsNewModal({
               </button>
             </div>
             <div className="fui-filter-row" role="group" aria-label="Filter by Category">
-              {FILTER_OPTIONS.map((option) => {
-                const pressed = historyFilter === option;
+              {filterOptions.map((option) => {
+                const pressed = activeHistoryFilter === option;
                 return (
                   <button
                     key={option}
@@ -483,7 +481,7 @@ export function WhatsNewModal({
                 <p className="fui-empty-desc">
                   Try another search term or clear your category filter to see all versions.
                 </p>
-                {(historyFilter !== "all" || historyQuery.trim().length > 0) && (
+                {(activeHistoryFilter !== "all" || historyQuery.trim().length > 0) && (
                   <button
                     type="button"
                     className="fui-btn fui-btn-secondary fui-btn-sm"

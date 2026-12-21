@@ -33,6 +33,7 @@ const SAFE_WEB_URL_RE = /^https?:\/\//i;
 const SEMVER_RE = /^v?(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/;
 
 const HEADING_KIND_MAP: Record<string, ChangeKind> = {
+  recap: "recap",
   new: "feature",
   added: "feature",
   features: "feature",

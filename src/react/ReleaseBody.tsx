@@ -1,3 +1,4 @@
+import { useId, useState } from "react";
 import { ICONS } from "../core/icons.js";
 import { shouldRenderFeatureCards } from "../core/parser.js";
 import type { ChangelogGroup, ChangelogRelease } from "../core/types.js";
@@ -22,6 +23,71 @@ export function KindPill({
       <span>{label}</span>
       <span className="fui-kind-count">{count}</span>
     </span>
+  );
+}
+
+function RecapDrawer({
+  group,
+  animate,
+  riseOrder,
+  onOpenExternal,
+}: {
+  group: ChangelogGroup;
+  animate: boolean;
+  riseOrder: number;
+  onOpenExternal?: (url: string) => void;
+}) {
+  const [open, setOpen] = useState(true);
+  const panelId = useId();
+
+  return (
+    <section
+      className={animate ? "fui-recap-drawer fui-kind-recap fui-rise" : "fui-recap-drawer fui-kind-recap"}
+      style={animate ? { ["--fui-rise-order" as string]: riseOrder } : undefined}
+    >
+      <div className="fui-recap-drawer-top" aria-hidden="true" />
+      <button
+        type="button"
+        className="fui-recap-drawer-head"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <span className="fui-recap-drawer-head-left">
+          <KindPill kind="recap" label={group.title} count={group.items.length} />
+          <span className="fui-recap-drawer-caption">Major release highlights</span>
+        </span>
+        <span className="fui-recap-drawer-toggle">{open ? "Hide ▴" : "Expand ▾"}</span>
+      </button>
+      <div id={panelId} className="fui-recap-drawer-panel" data-open={open ? "true" : "false"}>
+        <div className="fui-recap-drawer-inner">
+          <div className="fui-recap-drawer-body">
+            <ul className="fui-recap-grid">
+              {group.items.map((item, idx) =>
+                item.label ? (
+                  <li key={idx} className="fui-recap-card">
+                    <div className="fui-recap-card-head">
+                      <span className="fui-recap-dot" aria-hidden="true" />
+                      <div className="fui-recap-card-title">{item.label}</div>
+                    </div>
+                    <div className="fui-recap-card-body">
+                      <InlineText text={item.body} onOpenExternal={onOpenExternal} />
+                    </div>
+                  </li>
+                ) : (
+                  <li key={idx} className="fui-recap-card fui-recap-card--unlabeled">
+                    <span className="fui-recap-dot" aria-hidden="true" />
+                    <span className="fui-recap-card-text">
+                      <InlineText text={item.body} onOpenExternal={onOpenExternal} />
+                    </span>
+                  </li>
+                ),
+              )}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -73,6 +139,17 @@ export function ReleaseBody({
 
       {release.groups.map((group) => {
         const currentOrder = order++;
+        if (group.kind === "recap") {
+          return (
+            <RecapDrawer
+              key={`${group.kind}-${group.title}`}
+              group={group}
+              animate={animate}
+              riseOrder={currentOrder}
+              onOpenExternal={onOpenExternal}
+            />
+          );
+        }
         const asCards = shouldRenderFeatureCards(group);
         return (
           <section

@@ -75,4 +75,40 @@ describe("Vanilla renderers", () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it("renders expanded Recap drawer with labeled/unlabeled tiles and dynamic History filter chips", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const majorReleases = parseChangelog(`
+## 1.0.0 · 2026-12-21
+### Recap
+- **Unified Dialog** - One modal across modes.
+- Unlabeled legacy recap item.
+### Upgrading
+- **Re-Sign In** - Reconnect your account once.
+`);
+
+    const handle = mountWhatsNewModal(host, {
+      mode: "history",
+      appName: "Markdown BBCode",
+      currentVersion: "1.0.0",
+      releases: majorReleases,
+      onClose: () => {},
+    });
+
+    const chips = [...host.querySelectorAll(".fui-filter-chip")].map((node) => node.textContent?.trim());
+    expect(chips).toEqual(["All", "Recap", "Upgrading"]);
+
+    const drawerBtn = host.querySelector(".fui-recap-drawer-head") as HTMLButtonElement;
+    expect(drawerBtn.getAttribute("aria-expanded")).toBe("true");
+    expect(host.querySelectorAll(".fui-recap-card")).toHaveLength(2);
+    expect(host.querySelectorAll(".fui-recap-card--unlabeled")).toHaveLength(1);
+
+    drawerBtn.click();
+    expect(drawerBtn.getAttribute("aria-expanded")).toBe("false");
+    expect(drawerBtn.querySelector(".fui-recap-drawer-toggle")?.textContent).toBe("Expand ▾");
+
+    handle.destroy();
+    host.remove();
+  });
 });
