@@ -2,6 +2,21 @@
 
 All notable changes to `@fuzen/ui` follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.3.0 · 2026-12-24
+
+### Features
+
+- **Shared Title Bar** - Tauri apps can draw one shared title bar with left, center and right slots, window buttons and a theme button. It comes for React under `@fuzen/ui/tauri/react` and for plain JavaScript under `@fuzen/ui/tauri/vanilla`.
+- **Snap Layouts** - Hovering Maximize on Windows 11 opens Snap Layouts, once the app adds the new `tauri-plugin-fuzen-title-bar` plugin. It also works in windows with several web views.
+
+### Improved
+
+- **Multi-Line Tooltips** - Tooltips keep the line breaks in their text.
+
+### Fixed
+
+- **Tooltips Under Reduced Motion** - Tooltips disappear again when Reduced Motion is on, instead of staying on screen.
+
 ## 0.2.0 · 2026-12-21
 
 ### Features
