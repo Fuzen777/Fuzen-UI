@@ -5,3 +5,7 @@ dist/
 coverage/
 .DS_Store
 Thumbs.db
+# Rust build output, Tauri's generated files, and this PC's Cargo settings.
+target/
+playground/desktop/gen/
+/.cargo/

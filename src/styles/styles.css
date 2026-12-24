@@ -56,6 +56,14 @@
   --fui-tooltip-fg: light-dark(#ffffff, #f5f5f5);
   --fui-tooltip-shadow: 0 8px 22px light-dark(rgb(0 0 0 / 0.25), rgb(0 0 0 / 0.45));
   --fui-badge-text-mix: 22%;
+
+  /* Title bar: the window buttons, with Close in Windows' own red */
+  --fui-font-caption: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+  --fui-caption-hover: var(--fui-control);
+  --fui-caption-pressed: var(--fui-control-hover);
+  --fui-close: #c42b1c;
+  --fui-close-pressed: rgb(196 43 28 / 0.9);
+  --fui-on-close: #ffffff;
   --fui-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1256,11 +1264,128 @@
   transform: translateY(2px);
   transition: opacity 110ms ease, transform 110ms ease;
   word-break: break-word;
+  white-space: pre-line;
 }
 
 .fui-tooltip[data-visible="true"] {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* Title bar (`@fuzen/ui/tauri/react`, `@fuzen/ui/tauri/vanilla`) */
+.fui-title-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--fui-title-bar-height, 44px);
+  color: var(--fui-fg);
+  font-family: var(--fui-font-sans);
+  user-select: none;
+}
+
+.fui-title-bar-left,
+.fui-title-bar-center,
+.fui-title-bar-right {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.fui-title-bar-left {
+  flex: 1 1 0;
+}
+
+/* The window buttons are never cut off: the left slot gives way first. */
+.fui-title-bar-right {
+  flex: 0 0 auto;
+  justify-content: flex-end;
+}
+
+/* Both sides share the room equally around the center, which keeps it in the middle of the bar. */
+.fui-title-bar-center + .fui-title-bar-right {
+  flex: 1 0 0;
+  min-width: max-content;
+}
+
+.fui-window-controls {
+  display: flex;
+  flex-shrink: 0;
+  align-self: stretch;
+  color: var(--fui-fg);
+}
+
+.fui-window-controls[data-inactive="true"] {
+  color: var(--fui-fg-muted);
+}
+
+.fui-caption-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 46px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--fui-font-caption);
+  font-size: 10px;
+  line-height: 1;
+  transition: background-color 100ms ease, color 100ms ease;
+}
+
+.fui-caption-button:hover,
+.fui-caption-button[data-pointer="hovered"] {
+  background: var(--fui-caption-hover);
+  color: var(--fui-fg);
+}
+
+.fui-caption-button:active,
+.fui-caption-button[data-pointer="pressed"] {
+  background: var(--fui-caption-pressed);
+  color: var(--fui-fg);
+}
+
+.fui-caption-close:hover {
+  background: var(--fui-close);
+  color: var(--fui-on-close);
+}
+
+.fui-caption-close:active {
+  background: var(--fui-close-pressed);
+  color: var(--fui-on-close);
+}
+
+.fui-theme-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  margin: 0 8px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fui-fg-muted);
+  transition: background-color 100ms ease, color 100ms ease;
+}
+
+.fui-theme-button:hover {
+  background: var(--fui-control);
+  color: var(--fui-fg);
+}
+
+.fui-theme-button:focus-visible {
+  outline: 2px solid var(--fui-sig-fill);
+  outline-offset: 0;
 }
 
 /* Entrance animations */
@@ -1315,12 +1440,17 @@
 [data-fui-reduced-motion="true"] .fui-note-dot::after,
 [data-fui-reduced-motion="true"] .fui-progress-fill,
 [data-fui-reduced-motion="true"] .fui-switch,
-[data-fui-reduced-motion="true"] .fui-switch-thumb,
-[data-fui-reduced-motion="true"] .fui-tooltip {
+[data-fui-reduced-motion="true"] .fui-switch-thumb {
   animation: none !important;
   transition: none !important;
   opacity: 1 !important;
   transform: none !important;
+}
+
+[data-fui-reduced-motion="true"] .fui-tooltip,
+[data-fui-reduced-motion="true"] .fui-caption-button,
+[data-fui-reduced-motion="true"] .fui-theme-button {
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1337,11 +1467,17 @@
   .fui-note-dot::after,
   .fui-progress-fill,
   .fui-switch,
-  .fui-switch-thumb,
-  .fui-tooltip {
+  .fui-switch-thumb {
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
+  }
+
+  /* These keep their own opacity: a hidden tooltip stays hidden. */
+  .fui-tooltip,
+  .fui-caption-button,
+  .fui-theme-button {
+    transition: none !important;
   }
 }

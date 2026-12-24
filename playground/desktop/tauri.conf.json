@@ -1,0 +1,8 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Fuzen UI Playground",
+  "identifier": "fuzen.ui.playground",
+  "build": { "frontendDist": "dist" },
+  "app": { "windows": [], "security": { "csp": null } },
+  "bundle": { "active": false }
+}

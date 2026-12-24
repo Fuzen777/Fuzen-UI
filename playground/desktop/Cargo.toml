@@ -1,0 +1,16 @@
+[package]
+name = "fuzen-ui-desktop-playground"
+description = "Shows the title bar of @fuzen/ui in a real window."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# `unstable` is for the window with several web views (`--several-web-views`). The plugin doesn't need it.
+tauri = { version = "2", features = ["unstable"] }
+tauri-plugin-fuzen-title-bar = { path = "../../crates/tauri-plugin-fuzen-title-bar" }

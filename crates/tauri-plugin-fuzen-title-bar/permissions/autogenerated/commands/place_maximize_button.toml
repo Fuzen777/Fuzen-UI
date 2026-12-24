@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-place-maximize-button"
+description = "Enables the place_maximize_button command without any pre-configured scope."
+commands.allow = ["place_maximize_button"]
+
+[[permission]]
+identifier = "deny-place-maximize-button"
+description = "Denies the place_maximize_button command without any pre-configured scope."
+commands.deny = ["place_maximize_button"]

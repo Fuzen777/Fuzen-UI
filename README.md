@@ -1,10 +1,11 @@
 # @fuzen/ui
 
-Shared UI core, token-mapped CSS, React 19 components, and vanilla DOM renderers for Fuzen apps.
+Shared UI core, token-mapped CSS, React 19 components, vanilla DOM renderers, and a Tauri title bar for Fuzen apps.
 
 ## Features
 
-- Zero runtime dependencies; React 19 is an optional peer dependency.
+- Zero runtime dependencies; React 19 and `@tauri-apps/api` 2 are optional peer dependencies.
+- Title bar for Tauri windows, with Windows' Snap Layouts.
 - Zero Tailwind dependency; styled via `--fui-*` CSS custom properties and `light-dark(...)`.
 - Solid Surface by default, inheriting each host app's backdrop setting.
 - Argus Semantic category hues (Features Green, Improved Amber, Fixed Blue, Breaking Red, Upgrading Purple, Known/Other Muted).
@@ -30,10 +31,64 @@ allow-remote=root
 
 ## Entry Points
 
-- `@fuzen/ui/core` — pure changelog parser, types, inline span sanitizer, icons, and tooltip host.
+- `@fuzen/ui/core` — pure changelog parser, types, inline span sanitizer, icons, theme button logic, and tooltip host.
 - `@fuzen/ui/styles.css` — self-contained CSS-variable stylesheet.
 - `@fuzen/ui/react` — `WhatsNewModal`, `WhatsNewAboutRow`, `WhatsNewFallbackToast`, `ReleaseBody`, `VersionAccordion`.
 - `@fuzen/ui/vanilla` — `createWhatsNewModal`, `mountWhatsNewModal`, `createWhatsNewAboutRow`, `createWhatsNewFallbackToast`.
+- `@fuzen/ui/tauri/react` — `TitleBar`, `WindowControls`, `ThemeButton`. Needs `@tauri-apps/api`.
+- `@fuzen/ui/tauri/vanilla` — `mountTitleBar`, `mountWindowControls`, `mountThemeButton`. Needs `@tauri-apps/api`.
+
+## Title Bar
+
+For a Tauri 2 window with `"decorations": false`. The empty space of the bar moves the window, and a double-click there maximizes or restores it.
+
+1. Add the plugin to `src-tauri/Cargo.toml`, with the same version as the npm package. Snap Layouts need it; without it, everything else works.
+
+   ```toml
+   tauri-plugin-fuzen-title-bar = { git = "https://github.com/Fuzen777/Fuzen-UI", tag = "vX.Y.Z" }
+   ```
+
+2. Register it:
+
+   ```rust
+   tauri::Builder::default().plugin(tauri_plugin_fuzen_title_bar::init())
+   ```
+
+3. Allow what the bar does in `src-tauri/capabilities`:
+
+   ```json
+   "core:default",
+   "core:window:allow-minimize",
+   "core:window:allow-toggle-maximize",
+   "core:window:allow-close",
+   "core:window:allow-start-dragging",
+   "fuzen-title-bar:default"
+   ```
+
+4. Draw the bar, and call `attachTooltipHost()` once unless the app already shows `data-tooltip` itself:
+
+   ```tsx
+   <TitleBar
+     height={56}
+     left={<AppName />}
+     center={<SearchBox />}
+     right={<ThemeButton theme={theme} onChange={saveTheme} />}
+   />
+   ```
+
+   ```js
+   const bar = mountTitleBar(document.querySelector("header"), {
+     height: "auto",
+     themeButton: { theme, onChange: saveTheme },
+   });
+   bar.setTheme("dark"); // when it's picked elsewhere
+   ```
+
+- **Slots**: `left` takes the remaining room, `center` stays in the middle while it fits, and `right` sits before the window buttons. `mountTitleBar` without slots keeps what the element already holds.
+- **Two pieces**: for a bar split between a sidebar and the content, give the sidebar's piece `windowControls={false}`.
+- **Close** only asks the window to close, so the app's own handling still decides.
+- **Theme icons**: Lucide's Sun, Moon and Sun-Moon, replaceable with `icons`.
+- **Several web views** in one window are supported.
 
 ## Customization
 
@@ -53,6 +108,8 @@ Override any `--fui-*` token in your app stylesheet to plug in your app's signat
 npm install
 npm run dev       # local playground
 npm run check     # typecheck + lint + test + build
+npm run check:rust # the title bar plugin: format + lint + test (Windows)
+npm run desktop   # the title bar in a real window; add `-- --several-web-views` or `-- "--query=renderer=vanilla&layout=split"`
 npm run pack:release
 ```
 

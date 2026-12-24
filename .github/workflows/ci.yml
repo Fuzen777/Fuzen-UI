@@ -16,3 +16,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+
+  title-bar-plugin:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      # The plugin alone, so that a need for Tauri's `unstable` feature would show.
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: npm ci
+      - run: npm run desktop:ui
+      - run: cargo clippy --locked -p fuzen-ui-desktop-playground -- -D warnings

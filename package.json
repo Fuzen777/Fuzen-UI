@@ -1,7 +1,7 @@
 {
   "name": "@fuzen/ui",
-  "version": "0.2.0",
-  "description": "Shared UI core, token-mapped CSS, React 19 components, and vanilla DOM renderers for Fuzen apps.",
+  "version": "0.2.1",
+  "description": "Shared UI core, token-mapped CSS, React 19 components, vanilla DOM renderers, and a Tauri title bar for Fuzen apps.",
   "type": "module",
   "license": "MIT",
   "sideEffects": [
@@ -33,14 +33,25 @@
       "types": "./dist/vanilla/index.d.ts",
       "import": "./dist/vanilla/index.js"
     },
+    "./tauri/react": {
+      "types": "./dist/tauri/react/index.d.ts",
+      "import": "./dist/tauri/react/index.js"
+    },
+    "./tauri/vanilla": {
+      "types": "./dist/tauri/vanilla/index.d.ts",
+      "import": "./dist/tauri/vanilla/index.js"
+    },
     "./styles.css": "./dist/styles.css"
   },
-  "dependencies": {},
   "peerDependencies": {
+    "@tauri-apps/api": "^2.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "peerDependenciesMeta": {
+    "@tauri-apps/api": {
+      "optional": true
+    },
     "react": {
       "optional": true
     },
@@ -50,6 +61,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@tauri-apps/api": "^2.13.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.1",
     "@types/react": "^19.2.7",
@@ -73,6 +85,9 @@
     "test": "vitest run",
     "build": "node scripts/clean-dist.mjs && tsc -p tsconfig.build.json && node scripts/copy-assets.mjs",
     "pack:release": "npm run build && node scripts/pack-release.mjs",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "check:rust": "cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test",
+    "desktop:ui": "vite build --config vite.desktop.config.ts",
+    "desktop": "npm run desktop:ui && cargo run -p fuzen-ui-desktop-playground --"
   }
 }

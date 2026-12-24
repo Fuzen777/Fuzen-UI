@@ -1,8 +1,16 @@
 import { StrictMode, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { parseChangelog, releasesBetween, type UpdateOfferPhase, type WhatsNewMode } from "../src/core/index.js";
+import {
+  attachTooltipHost,
+  parseChangelog,
+  releasesBetween,
+  type ThemeChoice,
+  type UpdateOfferPhase,
+  type WhatsNewMode,
+} from "../src/core/index.js";
 import { WhatsNewAboutRow, WhatsNewFallbackToast, WhatsNewModal } from "../src/react/index.js";
 import { mountWhatsNewModal } from "../src/vanilla/index.js";
+import { TitleBarDemo } from "./TitleBarDemo.js";
 import "../src/styles/styles.css";
 
 const SAMPLE_CHANGELOG = `# Changelog
@@ -63,7 +71,12 @@ function Playground() {
   const [open, setOpen] = useState(false);
   const [autoOpen, setAutoOpen] = useState(true);
   const [showToast, setShowToast] = useState(true);
+  const [barTheme, setBarTheme] = useState<ThemeChoice>("dark");
+  const [barLayout, setBarLayout] = useState<"row" | "split">("row");
+  const [barHeight, setBarHeight] = useState(44);
   const vanillaRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => attachTooltipHost(), []);
 
   useEffect(() => {
     document.documentElement.style.colorScheme = theme;
@@ -137,6 +150,28 @@ function Playground() {
         <button className="fui-btn fui-btn-primary fui-btn-sm" onClick={() => setOpen(true)}>
           Open Modal
         </button>
+      </div>
+
+      <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Title Bar</h2>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button className="fui-btn fui-btn-secondary fui-btn-sm" onClick={() => setBarLayout(barLayout === "row" ? "split" : "row")}>
+          Layout: {barLayout}
+        </button>
+        <button className="fui-btn fui-btn-secondary fui-btn-sm" onClick={() => setBarHeight(barHeight === 44 ? 56 : 44)}>
+          Height: {barHeight}
+        </button>
+      </div>
+      <div style={{ border: "1px solid var(--fui-border)" }}>
+        <TitleBarDemo
+          renderer={renderer}
+          layout={barLayout}
+          height={barHeight}
+          theme={barTheme}
+          onThemeChange={(next) => {
+            setBarTheme(next);
+            setTheme(next === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : next);
+          }}
+        />
       </div>
 
       <WhatsNewAboutRow

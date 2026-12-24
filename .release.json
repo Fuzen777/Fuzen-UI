@@ -2,8 +2,10 @@
   "name": "Fuzen-UI",
   "versionFiles": [
     { "path": "package.json", "kind": "package-json" },
-    { "path": "package-lock.json", "kind": "package-lock" }
+    { "path": "package-lock.json", "kind": "package-lock" },
+    { "path": "Cargo.toml", "kind": "cargo-toml", "workspace": true }
   ],
-  "build": { "command": "npm run check && npm run pack:release", "shell": "pwsh" },
+  "cargoLock": "Cargo.toml",
+  "build": { "command": "npm run check && npm run check:rust && npm run pack:release", "shell": "pwsh" },
   "publish": { "kind": "github-workflow", "workflow": "release.yml" }
 }

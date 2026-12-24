@@ -16,5 +16,5 @@
     "resolveJsonModule": true,
     "noEmit": true
   },
-  "include": ["src", "tests", "playground", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "tests", "playground", "vite.config.ts", "vite.desktop.config.ts", "vitest.config.ts"]
 }

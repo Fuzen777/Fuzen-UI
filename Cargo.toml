@@ -1,0 +1,11 @@
+[workspace]
+members = ["crates/tauri-plugin-fuzen-title-bar", "playground/desktop"]
+default-members = ["crates/tauri-plugin-fuzen-title-bar"]
+resolver = "3"
+
+[workspace.package]
+version = "0.2.1"
+edition = "2024"
+authors = ["Fuzen"]
+license = "MIT"
+repository = "https://github.com/Fuzen777/Fuzen-UI"
