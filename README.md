@@ -89,6 +89,7 @@ For a Tauri 2 window with `"decorations": false`. The empty space of the bar mov
 - **Close** only asks the window to close, so the app's own handling still decides.
 - **Theme icons**: Lucide's Sun, Moon and Sun-Moon, replaceable with `icons`.
 - **Several web views** in one window are supported.
+- **Drawers and full-window panels** should start below the bar. The plugin's window stays over Maximize, so a click on anything drawn there maximizes the window.
 
 ## Customization
 

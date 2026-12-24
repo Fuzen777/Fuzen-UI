@@ -2,6 +2,16 @@
 
 All notable changes to `@fuzen/ui` follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.3.1 · 2026-12-24
+
+### Improved
+
+- **Tooltip Arrow** - Tooltips point at what they name with an arrow. When a tooltip has several lines, the first one stands out and the others are softer.
+
+### Fixed
+
+- **Tooltips Near the Window's Edge** - A tooltip shown right after another one near the right edge no longer comes out misplaced.
+
 ## 0.3.0 · 2026-12-24
 
 ### Features

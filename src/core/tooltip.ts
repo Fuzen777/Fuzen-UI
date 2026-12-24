@@ -2,6 +2,24 @@ const SHOW_DELAY_MS = 500;
 const WARM_WINDOW_MS = 300;
 const GAP_PX = 8;
 const EDGE_PX = 8;
+/** Keeps the arrow off the tooltip's rounded corners. */
+const ARROW_INSET_PX = 12;
+
+/** Several lines are a title, then its details in a softer shade. */
+function fillTooltip(tip: HTMLElement, text: string) {
+  const [title, ...details] = text.split("\n");
+  if (details.length === 0) {
+    tip.textContent = title;
+    return;
+  }
+  const line = (className: string, content: string) => {
+    const element = tip.ownerDocument.createElement("div");
+    element.className = className;
+    element.textContent = content;
+    return element;
+  };
+  tip.replaceChildren(line("fui-tooltip-title", title), line("fui-tooltip-details", details.join("\n")));
+}
 
 /**
  * Attaches a custom `DESIGN.md` tooltip host to `root` (defaults to `document`) for any element
@@ -40,8 +58,10 @@ export function attachTooltipHost(root: Document | HTMLElement = document): () =
     const text = target.getAttribute("data-tooltip");
     if (!text) return;
     currentTarget = target;
-    tip.textContent = text;
+    fillTooltip(tip, text);
     tip.dataset.visible = "true";
+    // Measured from the left edge: where the last tooltip was, the window's right edge could squeeze this one.
+    tip.style.left = "0px";
 
     const rect = target.getBoundingClientRect();
     const tipRect = tip.getBoundingClientRect();
@@ -59,6 +79,9 @@ export function attachTooltipHost(root: Document | HTMLElement = document): () =
     }
 
     tip.dataset.side = side;
+    const pointsAt = rect.left + rect.width / 2 - left;
+    const arrowX = Math.max(ARROW_INSET_PX, Math.min(tipRect.width - ARROW_INSET_PX, pointsAt));
+    tip.style.setProperty("--fui-tooltip-arrow-x", `${arrowX}px`);
     tip.style.left = `${left}px`;
     tip.style.top = `${top}px`;
   };
