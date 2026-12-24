@@ -28,4 +28,4 @@ npm run check
 
 After a change to the plugin, also run `npm run check:rust` on Windows (format + lint + test).
 
-After a change to the title bar, open it in a real window with `npm run desktop` (add `-- --several-web-views` for one web view per part). Without a real mouse: send `WM_NCHITTEST` (it answers 9, `HTMAXBUTTON`) and `WM_NCLBUTTONDOWN` / `WM_NCLBUTTONUP` to the `FUZEN_MAXIMIZE_BUTTON` child window, and drive the page through DevTools. The Snap Layouts flyout itself only shows under a real pointer.
+After a change to the title bar, open it in a real window with `npm run desktop` (`npm run desktop:several` for one web view per part). Without a real mouse: send `WM_NCHITTEST` (it answers 9, `HTMAXBUTTON`) and `WM_NCLBUTTONDOWN` / `WM_NCLBUTTONUP` to the `FUZEN_MAXIMIZE_BUTTON` child window, and drive the page through DevTools. The Snap Layouts flyout itself only shows under a real pointer.

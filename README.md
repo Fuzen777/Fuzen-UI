@@ -109,7 +109,8 @@ npm install
 npm run dev       # local playground
 npm run check     # typecheck + lint + test + build
 npm run check:rust # the title bar plugin: format + lint + test (Windows)
-npm run desktop   # the title bar in a real window; add `-- --several-web-views` or `-- "--query=renderer=vanilla&layout=split"`
+npm run desktop   # the title bar in a real window
+npm run desktop:several # the same, with a web view for each part of the window
 npm run pack:release
 ```
 

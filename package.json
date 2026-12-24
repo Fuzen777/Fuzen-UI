@@ -88,6 +88,7 @@
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "check:rust": "cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test",
     "desktop:ui": "vite build --config vite.desktop.config.ts",
-    "desktop": "npm run desktop:ui && cargo run -p fuzen-ui-desktop-playground --"
+    "desktop": "npm run desktop:ui && cargo run -p fuzen-ui-desktop-playground --",
+    "desktop:several": "npm run desktop:ui && cargo run -p fuzen-ui-desktop-playground -- --several-web-views"
   }
 }
