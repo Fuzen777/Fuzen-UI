@@ -30,3 +30,14 @@ export {
   type ColorPickerPopoverProps,
   type PreviewSwatchProps,
 } from "./ColorPickerPopover.js";
+export {
+  ContextMenu,
+  ContextMenuProvider,
+  useContextMenu,
+  type ContextMenuProps,
+  type ContextMenuOpenOptions,
+  type ContextMenuContextValue,
+  type ContextMenuProviderProps,
+  type ReactContextMenuEntry,
+  type ReactContextMenuItem,
+} from "./ContextMenu.js";

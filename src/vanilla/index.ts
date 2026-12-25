@@ -22,3 +22,10 @@ export {
   type VanillaColorPickerOptions,
   type VanillaColorPickerHandle,
 } from "./colorPicker.js";
+export {
+  createContextMenu,
+  openContextMenu,
+  type VanillaContextMenuEntry,
+  type VanillaContextMenuOptions,
+  type VanillaContextMenuHandle,
+} from "./contextMenu.js";

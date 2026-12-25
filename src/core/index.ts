@@ -2,6 +2,7 @@ export * from "./types.js";
 export * from "./parser.js";
 export * from "./color.js";
 export * from "./notifications.js";
+export * from "./contextMenu.js";
 export * from "./titleBar.js";
 export {
   ICONS,
