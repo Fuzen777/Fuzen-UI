@@ -307,10 +307,22 @@
           "markdownDescription": "Denies the place_maximize_button command without any pre-configured scope."
         },
         {
-          "description": "Lets the title bar say where its Maximize button is, so that Windows shows Snap Layouts there.\n#### This default permission set includes:\n\n- `allow-place-maximize-button`",
+          "description": "Enables the set_caption_color command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-caption-color",
+          "markdownDescription": "Enables the set_caption_color command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_caption_color command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-caption-color",
+          "markdownDescription": "Denies the set_caption_color command without any pre-configured scope."
+        },
+        {
+          "description": "Lets the title bar report Maximize button bounds for Snap Layouts and sync Windows' native caption border.\n#### This default permission set includes:\n\n- `allow-place-maximize-button`\n- `allow-set-caption-color`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Lets the title bar say where its Maximize button is, so that Windows shows Snap Layouts there.\n#### This default permission set includes:\n\n- `allow-place-maximize-button`"
+          "markdownDescription": "Lets the title bar report Maximize button bounds for Snap Layouts and sync Windows' native caption border.\n#### This default permission set includes:\n\n- `allow-place-maximize-button`\n- `allow-set-caption-color`"
         }
       ]
     }

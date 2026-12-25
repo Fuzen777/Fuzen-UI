@@ -1,5 +1,6 @@
-import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import type { WindowControlLabels } from "../../core/titleBar.js";
+import { syncCaptionColor } from "../windowHost.js";
 import { WindowControls } from "./WindowControls.js";
 
 export interface TitleBarProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
@@ -31,18 +32,25 @@ export function TitleBar({
   style,
   ...rest
 }: TitleBarProps) {
-  const Element = windowControls ? "header" : "div";
+  const barRef = useRef<HTMLDivElement>(null);
   const heightStyle =
     height === undefined
       ? undefined
       : ({ "--fui-title-bar-height": typeof height === "number" ? `${height}px` : height } as CSSProperties);
-  return (
-    <Element
-      {...rest}
-      data-tauri-drag-region="deep"
-      className={className ? `fui-title-bar ${className}` : "fui-title-bar"}
-      style={{ ...heightStyle, ...style }}
-    >
+
+  useEffect(() => {
+    if (!windowControls || !barRef.current) return undefined;
+    return syncCaptionColor(barRef.current);
+  }, [windowControls]);
+
+  const sharedProps = {
+    ...rest,
+    "data-tauri-drag-region": "deep",
+    className: className ? `fui-title-bar ${className}` : "fui-title-bar",
+    style: { ...heightStyle, ...style },
+  };
+  const content = (
+    <>
       <div className="fui-title-bar-left">{left}</div>
       {center != null && <div className="fui-title-bar-center">{center}</div>}
       {(right != null || windowControls) && (
@@ -51,6 +59,19 @@ export function TitleBar({
           {windowControls && <WindowControls labels={controlLabels} />}
         </div>
       )}
-    </Element>
+    </>
+  );
+
+  if (windowControls) {
+    return (
+      <header ref={barRef} {...sharedProps}>
+        {content}
+      </header>
+    );
+  }
+  return (
+    <div ref={barRef} {...sharedProps}>
+      {content}
+    </div>
   );
 }

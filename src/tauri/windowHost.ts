@@ -1,12 +1,14 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { isDarkRgb, isWindowsDark, parseCssColor, watchWindowsDark } from "../core/titleBar.js";
 
 /** Where the pointer is on Maximize. The Fuzen title bar plugin says so, since the web view doesn't see it there. */
 export type MaximizeButtonState = "rest" | "hovered" | "pressed";
 
-/** The plugin's command and event (`crates/tauri-plugin-fuzen-title-bar`). */
+/** The plugin's commands and event (`crates/tauri-plugin-fuzen-title-bar`). */
 const PLACE_COMMAND = "plugin:fuzen-title-bar|place_maximize_button";
+const CAPTION_COMMAND = "plugin:fuzen-title-bar|set_caption_color";
 const MAXIMIZE_BUTTON_EVENT = "fuzen-title-bar://maximize-button";
 
 /** A button that takes no room, which the plugin hides its window for. */
@@ -98,5 +100,76 @@ export function trackMaximizeButton(button: HTMLElement): () => void {
     observer.disconnect();
     window.removeEventListener("resize", update);
     place(NOWHERE);
+  };
+}
+
+interface CaptionPayload {
+  rgb: [number, number, number] | null;
+  dark: boolean;
+}
+
+function resolveCaptionPayload(bar: HTMLElement): CaptionPayload {
+  let node: HTMLElement | null = bar;
+  while (node) {
+    const parsed = parseCssColor(window.getComputedStyle(node).backgroundColor);
+    if (parsed && parsed.a >= 0.95) {
+      return {
+        rgb: [parsed.r, parsed.g, parsed.b],
+        dark: isDarkRgb(parsed.r, parsed.g, parsed.b),
+      };
+    }
+    node = node.parentElement;
+  }
+
+  const root = document.documentElement;
+  const datasetTheme = root.dataset.theme;
+  if (datasetTheme === "dark" || datasetTheme === "light") {
+    return { rgb: null, dark: datasetTheme === "dark" };
+  }
+  const colorScheme = window.getComputedStyle(root).colorScheme;
+  if (colorScheme === "dark") return { rgb: null, dark: true };
+  if (colorScheme === "light") return { rgb: null, dark: false };
+  return { rgb: null, dark: isWindowsDark() };
+}
+
+let captionPluginMissing = false;
+
+/**
+ * Keeps Windows' 1 px native top caption border synced with the title bar's computed background color (or dark-mode
+ * flag only when the bar sits over a translucent Mica/Acrylic backdrop). Returns what stops it.
+ */
+export function syncCaptionColor(bar: HTMLElement): () => void {
+  if (!isTauri()) return () => {};
+
+  let lastKey = "";
+  const push = () => {
+    if (captionPluginMissing) return;
+    const caption = resolveCaptionPayload(bar);
+    const key = `${caption.rgb ? caption.rgb.join(",") : "default"}|${caption.dark ? 1 : 0}`;
+    if (key === lastKey) return;
+    lastKey = key;
+    void invoke(CAPTION_COMMAND, { caption }).catch((error: unknown) => {
+      captionPluginMissing = true;
+      console.warn("@fuzen/ui: couldn't sync caption color with the Fuzen title bar plugin.", error);
+    });
+  };
+
+  push();
+  const raf = window.requestAnimationFrame(push);
+  const observer = new MutationObserver(push);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class", "style", "data-theme", "data-backdrop"],
+  });
+  observer.observe(bar, {
+    attributes: true,
+    attributeFilter: ["class", "style"],
+  });
+  const stopTheme = watchWindowsDark(push);
+
+  return () => {
+    window.cancelAnimationFrame(raf);
+    observer.disconnect();
+    stopTheme();
   };
 }

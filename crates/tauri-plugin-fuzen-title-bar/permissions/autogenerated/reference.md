@@ -1,10 +1,11 @@
 ## Default Permission
 
-Lets the title bar say where its Maximize button is, so that Windows shows Snap Layouts there.
+Lets the title bar report Maximize button bounds for Snap Layouts and sync Windows' native caption border.
 
 #### This default permission set includes the following:
 
 - `allow-place-maximize-button`
+- `allow-set-caption-color`
 
 ## Permission Table
 
@@ -37,6 +38,32 @@ Enables the place_maximize_button command without any pre-configured scope.
 <td>
 
 Denies the place_maximize_button command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fuzen-title-bar:allow-set-caption-color`
+
+</td>
+<td>
+
+Enables the set_caption_color command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fuzen-title-bar:deny-set-caption-color`
+
+</td>
+<td>
+
+Denies the set_caption_color command without any pre-configured scope.
 
 </td>
 </tr>

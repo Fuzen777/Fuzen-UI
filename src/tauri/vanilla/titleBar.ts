@@ -12,7 +12,7 @@ import {
   type ThemeChoice,
   type WindowControlLabels,
 } from "../../core/titleBar.js";
-import { trackMaximizeButton, watchWindow, windowActions } from "../windowHost.js";
+import { syncCaptionColor, trackMaximizeButton, watchWindow, windowActions } from "../windowHost.js";
 
 export interface MountedElement {
   element: HTMLElement;
@@ -177,10 +177,12 @@ export function mountTitleBar(bar: HTMLElement, options: VanillaTitleBarOptions 
   const end = addSlot("right", right);
   const theme = themeButton ? mountThemeButton(end, themeButton) : null;
   const controls = windowControls ? mountWindowControls(end, controlLabels) : null;
+  const stopCaption = windowControls ? syncCaptionColor(bar) : null;
 
   return {
     setTheme: (next) => theme?.setTheme(next),
     destroy: () => {
+      stopCaption?.();
       theme?.destroy();
       controls?.destroy();
       for (const slot of added) slot.remove();

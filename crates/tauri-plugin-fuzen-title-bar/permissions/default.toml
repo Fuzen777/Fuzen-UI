@@ -1,5 +1,5 @@
 "$schema" = "schemas/schema.json"
 
 [default]
-description = "Lets the title bar say where its Maximize button is, so that Windows shows Snap Layouts there."
-permissions = ["allow-place-maximize-button"]
+description = "Lets the title bar report Maximize button bounds for Snap Layouts and sync Windows' native caption border."
+permissions = ["allow-place-maximize-button", "allow-set-caption-color"]
