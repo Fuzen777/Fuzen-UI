@@ -2,6 +2,19 @@
 
 All notable changes to `@fuzen/ui` follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.4.0 · 2026-12-25
+
+### Features
+
+- **Left-Rail Change Cards** - Labeled entries outside Features now render in a two-column left-rail layout with a semantic accent bar, collapsing to one column on narrow views and spanning full width when a section has a single item.
+- **Optional Per-Item Icons** - Changelog entries can include a hidden `<!-- icon: name -->` comment to display an inline title icon that lights up in the category color on hover, backed by a built-in curated Lucide set and a new `@fuzen/ui/vite` plugin for bundling any referenced Lucide icon at build time.
+
+### Improved
+
+- **Icon and Divider Headers** - Category headers now pair a semantic icon, tinted count badge, and hairline divider rule, with matching icons on summary pills and History filter chips.
+- **Priority Section Order** - Upgrading and Breaking sections now appear ahead of Features (right below Recap on major releases) so action-required changes stand out first.
+- **Single-Item Feature Cards** - A Features section with one labeled entry now spans full width instead of sitting half-width.
+
 ## 0.3.1 · 2026-12-24
 
 ### Improved
