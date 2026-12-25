@@ -8,3 +8,11 @@ export {
   type VanillaAboutRowOptions,
   type VanillaFallbackToastOptions,
 } from "./whatsNew.js";
+export {
+  createToastHost,
+  createNotificationHistoryDrawer,
+  type VanillaToastHostOptions,
+  type VanillaToastHostHandle,
+  type VanillaNotificationHistoryOptions,
+  type VanillaNotificationHistoryHandle,
+} from "./notifications.js";

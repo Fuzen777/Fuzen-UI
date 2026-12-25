@@ -8,4 +8,26 @@ export {
   type VanillaThemeButtonOptions,
   type VanillaTitleBarOptions,
 } from "./titleBar.js";
+export {
+  mountToastOverlay,
+  type MountedToastOverlay,
+  type VanillaToastOverlayOptions,
+} from "./toastOverlay.js";
+export {
+  dismissOverlayNotification,
+  getOverlayConfig,
+  getOverlayNotifications,
+  hideOverlayWindow,
+  openOverlayNotification,
+  pushDesktopNotification,
+  resizeOverlayWindow,
+  setOverlayConfig,
+  watchMissedNotifications,
+  watchOpenedNotifications,
+  watchOverlayConfig,
+  watchOverlayNotifications,
+  type OverlayConfig,
+  type OverlayNotification,
+  type OverlayNotificationInput,
+} from "../notificationsHost.js";
 export type { ThemeButtonLabels, ThemeChoice, WindowControlLabels } from "../../core/titleBar.js";

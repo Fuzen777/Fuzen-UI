@@ -1,0 +1,6 @@
+{
+  "identifier": "toast-overlay",
+  "description": "Lets the notification overlay webview read, resize, hide, and dismiss desktop toasts.",
+  "windows": ["fuzen-toast-overlay"],
+  "permissions": ["core:default", "fuzen-notifications:default"]
+}

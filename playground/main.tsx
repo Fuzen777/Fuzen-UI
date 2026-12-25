@@ -2,14 +2,28 @@ import { StrictMode, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   attachTooltipHost,
+  NotificationStore,
   parseChangelog,
   releasesBetween,
   type ThemeChoice,
   type UpdateOfferPhase,
   type WhatsNewMode,
 } from "../src/core/index.js";
-import { WhatsNewAboutRow, WhatsNewFallbackToast, WhatsNewModal } from "../src/react/index.js";
-import { mountWhatsNewModal } from "../src/vanilla/index.js";
+import {
+  NotificationBell,
+  NotificationHistoryDrawer,
+  ToastCard,
+  ToastProvider,
+  WhatsNewAboutRow,
+  WhatsNewFallbackToast,
+  WhatsNewModal,
+  useToast,
+} from "../src/react/index.js";
+import {
+  createNotificationHistoryDrawer,
+  createToastHost,
+  mountWhatsNewModal,
+} from "../src/vanilla/index.js";
 import { TitleBarDemo } from "./TitleBarDemo.js";
 import "../src/styles/styles.css";
 
@@ -70,6 +84,214 @@ const TSUN_ICON = `<svg viewBox="0 0 1024 1024" aria-hidden="true">
 
 const allReleases = parseChangelog(SAMPLE_CHANGELOG);
 
+function NotificationsDemo({
+  renderer,
+  reducedMotion,
+  countdown,
+  onToggleCountdown,
+  sound,
+  onToggleSound,
+}: {
+  renderer: "react" | "vanilla";
+  reducedMotion: boolean;
+  countdown: boolean;
+  onToggleCountdown: () => void;
+  sound: boolean;
+  onToggleSound: () => void;
+}) {
+  const { show, clear, recordMissed, history, unreadCount, markRead, markAllRead, removeHistory, clearHistory } =
+    useToast();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [desktopPreview, setDesktopPreview] = useState(false);
+  const vanillaBoxRef = useRef<HTMLDivElement>(null);
+  const vanillaHostRef = useRef<ReturnType<typeof createToastHost> | null>(null);
+  const vanillaDrawerRef = useRef<ReturnType<typeof createNotificationHistoryDrawer> | null>(null);
+
+  useEffect(() => {
+    if (renderer !== "vanilla" || !vanillaBoxRef.current) return;
+    const store = new NotificationStore({ reducedMotion, sound });
+    const host = createToastHost({ store, showCountdown: countdown, reducedMotion, sound });
+    const drawer = createNotificationHistoryDrawer({
+      store,
+      bellContainer: vanillaBoxRef.current,
+      reducedMotion,
+      titleBarHeight: 44,
+    });
+    vanillaHostRef.current = host;
+    vanillaDrawerRef.current = drawer;
+    return () => {
+      drawer.destroy();
+      host.destroy();
+      vanillaHostRef.current = null;
+      vanillaDrawerRef.current = null;
+    };
+  }, [renderer, reducedMotion, countdown, sound]);
+
+  const fire = (kind: string) => {
+    const push =
+      renderer === "vanilla" && vanillaHostRef.current
+        ? (input: Parameters<typeof show>[0]) => vanillaHostRef.current!.show(input)
+        : (input: Parameters<typeof show>[0]) => show(input);
+
+    if (kind === "info") {
+      push({ tone: "info", title: "Queue Saved", message: "Active playback order persisted." });
+    } else if (kind === "success") {
+      push({ tone: "success", title: "Metadata Updated", message: "3 entries refreshed." });
+    } else if (kind === "warning") {
+      push({ tone: "warning", title: "Slow Connection", message: "Retrying host in 5 s." });
+    } else if (kind === "error") {
+      push({
+        tone: "error",
+        ttlMs: null,
+        title: "Restart Failed",
+        message: "Couldn't bind local port 8889.",
+        detail: "Close the process holding the port, then retry.",
+      });
+    } else if (kind === "undo-ok") {
+      push({
+        tone: "info",
+        title: "Removed 2 Items",
+        message: "Moved out of queue.",
+        action: {
+          label: "Undo",
+          onClick: () => new Promise<void>((resolve) => setTimeout(resolve, 800)),
+        },
+      });
+    } else if (kind === "undo-fail") {
+      let attempt = 0;
+      push({
+        tone: "info",
+        title: "Moved Folder",
+        message: "Relocated archive to Done.",
+        action: {
+          label: "Undo",
+          onClick: () =>
+            new Promise<void>((resolve, reject) =>
+              setTimeout(() => {
+                attempt += 1;
+                if (attempt === 1) reject(new Error("Locked"));
+                else resolve();
+              }, 750),
+            ),
+          describeError: () => ({
+            title: "Undo Failed",
+            message: "Folder is open in File Explorer.",
+            detail: "Close Explorer preview pane, then retry.",
+          }),
+        },
+      });
+    } else if (kind === "burst") {
+      for (let i = 0; i < 4; i++) {
+        setTimeout(() => {
+          push({
+            tone: "success",
+            title: "Added to Pending",
+            message: "1 link added from clipboard.",
+            coalesceKey: "burst-demo",
+            coalescedCopy: (count) => ({
+              title: "Added to Pending",
+              message: `${count} links added from clipboard.`,
+            }),
+          });
+        }, i * 220);
+      }
+    } else if (kind === "long") {
+      push({
+        tone: "warning",
+        title: "Renamed RJ01234567 — VeryLongUnbrokenArchiveFolderName_WithNoSpaces_2026_Final",
+        message: "【超高音質バイノーラル】雨上がりの静かな図書室で過ごす特別な時間_トラック01_完全版_Mastered.flac",
+      });
+    } else if (kind === "missed") {
+      const target =
+        renderer === "vanilla" && vanillaHostRef.current ? vanillaHostRef.current.store : null;
+      const missedPayload = {
+        tone: "warning" as const,
+        title: "MediaFire Check Waiting",
+        message: "Suppressed while fullscreen was active.",
+        app: { id: "tsundoku", name: "Tsundoku", shortName: "Tsundoku", iconSvg: TSUN_ICON },
+        target: { id: "downloads", label: "Downloads" },
+      };
+      if (target) target.recordMissed(missedPayload);
+      else recordMissed(missedPayload);
+    } else if (kind === "clear") {
+      if (renderer === "vanilla" && vanillaHostRef.current) vanillaHostRef.current.clear();
+      else clear();
+    }
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Notifications (Style A2)</h2>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <button className="fui-btn fui-btn-secondary fui-btn-sm" onClick={onToggleCountdown}>
+            Countdown: {countdown ? "On" : "Off"}
+          </button>
+          <button className="fui-btn fui-btn-secondary fui-btn-sm" onClick={onToggleSound}>
+            Sound: {sound ? "On" : "Silent"}
+          </button>
+          <button className="fui-btn fui-btn-secondary fui-btn-sm" onClick={() => setDesktopPreview((v) => !v)}>
+            Desktop Card: {desktopPreview ? "Hide" : "Show"}
+          </button>
+          {renderer === "react" ? (
+            <NotificationBell
+              unreadCount={unreadCount}
+              open={drawerOpen}
+              onClick={() => setDrawerOpen((v) => !v)}
+            />
+          ) : (
+            <span ref={vanillaBoxRef} style={{ display: "inline-flex" }} />
+          )}
+        </div>
+      </div>
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <button className="fui-btn fui-btn-secondary fui-btn-sm" onClick={() => fire("info")}>Info</button>
+        <button className="fui-btn fui-btn-secondary fui-btn-sm" onClick={() => fire("success")}>Success</button>
+        <button className="fui-btn fui-btn-secondary fui-btn-sm" onClick={() => fire("warning")}>Warning</button>
+        <button className="fui-btn fui-btn-danger fui-btn-sm" onClick={() => fire("error")}>Sticky Error</button>
+        <button className="fui-btn fui-btn-secondary fui-btn-sm" onClick={() => fire("undo-ok")}>Async Undo (OK)</button>
+        <button className="fui-btn fui-btn-secondary fui-btn-sm" onClick={() => fire("undo-fail")}>Async Undo (Fail)</button>
+        <button className="fui-btn fui-btn-secondary fui-btn-sm" onClick={() => fire("burst")}>Burst ×4</button>
+        <button className="fui-btn fui-btn-secondary fui-btn-sm" onClick={() => fire("long")}>Long Text</button>
+        <button className="fui-btn fui-btn-secondary fui-btn-sm" onClick={() => fire("missed")}>Record Missed</button>
+        <button className="fui-btn fui-btn-ghost fui-btn-sm" onClick={() => fire("clear")}>Clear</button>
+      </div>
+
+      {desktopPreview && (
+        <div style={{ maxWidth: 360 }}>
+          <ToastCard
+            variant="desktop"
+            tone="warning"
+            title="Added to Pending"
+            message="3 links queued from clipboard."
+            count={3}
+            showCountdown={countdown}
+            countdownRatio={0.62}
+            app={{ id: "tsundoku", name: "Tsundoku", shortName: "Tsundoku", iconSvg: TSUN_ICON }}
+            target={{ id: "pending", label: "Pending" }}
+            onOpen={() => setDesktopPreview(false)}
+            onDismiss={() => setDesktopPreview(false)}
+          />
+        </div>
+      )}
+
+      {renderer === "react" && (
+        <NotificationHistoryDrawer
+          open={drawerOpen}
+          entries={history}
+          reducedMotion={reducedMotion}
+          onClose={() => setDrawerOpen(false)}
+          onSelect={(entry) => markRead(entry.id)}
+          onRemove={removeHistory}
+          onMarkAllRead={markAllRead}
+          onClearAll={clearHistory}
+        />
+      )}
+    </div>
+  );
+}
+
 function Playground() {
   const [renderer, setRenderer] = useState<"react" | "vanilla">("react");
   const [mode, setMode] = useState<WhatsNewMode>("post-update");
@@ -80,6 +302,8 @@ function Playground() {
   const [open, setOpen] = useState(false);
   const [autoOpen, setAutoOpen] = useState(true);
   const [showToast, setShowToast] = useState(true);
+  const [countdown, setCountdown] = useState(true);
+  const [sound, setSound] = useState(false);
   const [barTheme, setBarTheme] = useState<ThemeChoice>("dark");
   const [barLayout, setBarLayout] = useState<"row" | "split">("row");
   const [barHeight, setBarHeight] = useState(44);
@@ -138,7 +362,12 @@ function Playground() {
   }, [open, renderer, mode, multi, phase, reducedMotion, activeReleases]);
 
   return (
-    <div style={{ maxWidth: 820, margin: "0 auto", padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+    <ToastProvider
+      showCountdown={countdown}
+      sound={sound}
+      reducedMotion={reducedMotion}
+    >
+      <div style={{ maxWidth: 820, margin: "0 auto", padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
       <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>@fuzen/ui Playground</h1>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         <button className="fui-btn fui-btn-secondary fui-btn-sm" onClick={() => setRenderer(renderer === "react" ? "vanilla" : "react")}>
@@ -235,8 +464,18 @@ function Playground() {
           onRetryUpdate={() => setPhase("downloading")}
         />
       )}
+      <NotificationsDemo
+        renderer={renderer}
+        reducedMotion={reducedMotion}
+        countdown={countdown}
+        onToggleCountdown={() => setCountdown((v) => !v)}
+        sound={sound}
+        onToggleSound={() => setSound((v) => !v)}
+      />
+
       <div ref={vanillaRef} />
-    </div>
+      </div>
+    </ToastProvider>
   );
 }
 

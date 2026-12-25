@@ -1,0 +1,16 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = "Allows Fuzen apps and their toast overlay webview to display, coordinate, and dismiss desktop notifications."
+permissions = [
+  "allow-push-notification",
+  "allow-dismiss-notification",
+  "allow-open-notification",
+  "allow-get-notifications",
+  "allow-resize-overlay",
+  "allow-hide-overlay",
+  "allow-get-overlay-config",
+  "allow-set-overlay-config",
+  "allow-clear-notifications",
+  "allow-allows-notifications",
+]

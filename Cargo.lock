@@ -860,10 +860,11 @@ dependencies = [
 
 [[package]]
 name = "fuzen-ui-desktop-playground"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "tauri",
  "tauri-build",
+ "tauri-plugin-fuzen-notifications",
  "tauri-plugin-fuzen-title-bar",
 ]
 
@@ -2879,8 +2880,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauri-plugin-fuzen-notifications"
+version = "0.4.1"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+ "windows",
+]
+
+[[package]]
 name = "tauri-plugin-fuzen-title-bar"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "serde",
  "tauri",

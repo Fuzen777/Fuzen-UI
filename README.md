@@ -31,13 +31,13 @@ allow-remote=root
 
 ## Entry Points
 
-- `@fuzen/ui/core` — pure changelog parser, types, inline span sanitizer, curated Lucide icons + registry, theme button logic, and tooltip host.
-- `@fuzen/ui/styles.css` — self-contained CSS-variable stylesheet.
-- `@fuzen/ui/react` — `WhatsNewModal`, `WhatsNewAboutRow`, `WhatsNewFallbackToast`, `ReleaseBody`, `KindHeader`, `KindPill`, `VersionAccordion`.
-- `@fuzen/ui/vanilla` — `createWhatsNewModal`, `mountWhatsNewModal`, `createWhatsNewAboutRow`, `createWhatsNewFallbackToast`.
+- `@fuzen/ui/core` — pure changelog parser, types, inline span sanitizer, curated Lucide icons + registry, `NotificationStore`, theme button logic, and tooltip host.
+- `@fuzen/ui/styles.css` — self-contained CSS-variable stylesheet (What's New, Style A2 Notifications, History drawer, Tooltip, Title Bar).
+- `@fuzen/ui/react` — `WhatsNewModal`, `WhatsNewAboutRow`, `WhatsNewFallbackToast`, `ReleaseBody`, `KindHeader`, `KindPill`, `VersionAccordion`, `ToastProvider`, `useToast`, `ToastCard`, `NotificationBell`, `NotificationHistoryDrawer`.
+- `@fuzen/ui/vanilla` — `createWhatsNewModal`, `mountWhatsNewModal`, `createWhatsNewAboutRow`, `createWhatsNewFallbackToast`, `createToastHost`, `createNotificationHistoryDrawer`.
 - `@fuzen/ui/vite` — `fuzenChangelogIcons` Vite plugin to extract only the Lucide icons referenced in `CHANGELOG.md` (supports `lucide-react`, `lucide`, and `lucide-static`).
-- `@fuzen/ui/tauri/react` — `TitleBar`, `WindowControls`, `ThemeButton`. Needs `@tauri-apps/api`.
-- `@fuzen/ui/tauri/vanilla` — `mountTitleBar`, `mountWindowControls`, `mountThemeButton`. Needs `@tauri-apps/api`.
+- `@fuzen/ui/tauri/react` — `TitleBar`, `WindowControls`, `ThemeButton`, `ToastOverlay`, and desktop notification helpers. Needs `@tauri-apps/api`.
+- `@fuzen/ui/tauri/vanilla` — `mountTitleBar`, `mountWindowControls`, `mountThemeButton`, `mountToastOverlay`, and desktop notification helpers. Needs `@tauri-apps/api`.
 
 ## Optional Per-Item Changelog Icons
 
@@ -120,6 +120,14 @@ For a Tauri 2 window with `"decorations": false`. The empty space of the bar mov
 - **Theme icons**: Lucide's Sun, Moon and Sun-Moon, replaceable with `icons`.
 - **Several web views** in one window are supported.
 - **Drawers and full-window panels** should start below the bar. The plugin's window stays over Maximize, so a click on anything drawn there maximizes the window.
+
+## Notifications
+
+Unified Style A2 toast stack (12 px radius, single 1 px border, no side stripe, 5% amber wash on Warning, 6% red wash on Error, Compact density, bare lead icon, 2 px bottom countdown rail, silent by default), right slide-over Notification History drawer, and optional zero-daemon coordinated desktop overlay.
+
+- **In-app (React)**: Wrap the app root in `<ToastProvider bottomOffset={16}>`, push toasts via `useToast().show(...)`, and mount `<NotificationBell />` + `<NotificationHistoryDrawer />` strictly below the title bar.
+- **In-app (Vanilla)**: Call `createToastHost()` and `createNotificationHistoryDrawer()`.
+- **Desktop overlay (Tauri 2)**: Add `tauri-plugin-fuzen-notifications = { git = "https://github.com/Fuzen777/Fuzen-UI", tag = "vX.Y.Z" }`, grant `"fuzen-notifications:default"` in capabilities for both the main window and `"fuzen-toast-overlay"`, and render `<ToastOverlay />` (or `mountToastOverlay`) inside the overlay route (`index.html?window=fuzen-toasts`). Simultaneous overlays from different Fuzen apps stack with an 8 px gap using `Local\FuzenToastOverlayLayout` and `FUZEN_TOAST_OVERLAY:<app-id>:<corner>` discovery — zero background daemon required.
 
 ## Customization
 

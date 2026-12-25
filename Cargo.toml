@@ -1,10 +1,10 @@
 [workspace]
-members = ["crates/tauri-plugin-fuzen-title-bar", "playground/desktop"]
-default-members = ["crates/tauri-plugin-fuzen-title-bar"]
+members = ["crates/tauri-plugin-fuzen-title-bar", "crates/tauri-plugin-fuzen-notifications", "playground/desktop"]
+default-members = ["crates/tauri-plugin-fuzen-title-bar", "crates/tauri-plugin-fuzen-notifications"]
 resolver = "3"
 
 [workspace.package]
-version = "0.4.0"
+version = "0.4.1"
 edition = "2024"
 authors = ["Fuzen"]
 license = "MIT"

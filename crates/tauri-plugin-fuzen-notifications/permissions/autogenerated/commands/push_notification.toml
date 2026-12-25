@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-push-notification"
+description = "Enables the push_notification command without any pre-configured scope."
+commands.allow = ["push_notification"]
+
+[[permission]]
+identifier = "deny-push-notification"
+description = "Denies the push_notification command without any pre-configured scope."
+commands.deny = ["push_notification"]

@@ -16,6 +16,17 @@ fn main() {
     let several = std::env::args().any(|argument| argument == "--several-web-views");
     tauri::Builder::default()
         .plugin(tauri_plugin_fuzen_title_bar::init())
+        .plugin(
+            tauri_plugin_fuzen_notifications::Builder::new()
+                .overlay_url("index.html?part=toasts")
+                .app_identity(tauri_plugin_fuzen_notifications::AppIdentity {
+                    id: "fuzen-playground".to_owned(),
+                    name: "Fuzen UI Playground".to_owned(),
+                    short_name: Some("Playground".to_owned()),
+                    icon_svg: None,
+                })
+                .build(),
+        )
         .setup(move |app| {
             if several {
                 open_several_web_views(app)?;
