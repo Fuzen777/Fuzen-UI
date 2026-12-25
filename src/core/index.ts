@@ -1,5 +1,6 @@
 export * from "./types.js";
 export * from "./parser.js";
+export * from "./color.js";
 export * from "./notifications.js";
 export * from "./titleBar.js";
 export {

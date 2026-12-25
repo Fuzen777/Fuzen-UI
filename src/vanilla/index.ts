@@ -16,3 +16,9 @@ export {
   type VanillaNotificationHistoryOptions,
   type VanillaNotificationHistoryHandle,
 } from "./notifications.js";
+export {
+  createColorPickerPopover,
+  mountColorPickerPopover,
+  type VanillaColorPickerOptions,
+  type VanillaColorPickerHandle,
+} from "./colorPicker.js";

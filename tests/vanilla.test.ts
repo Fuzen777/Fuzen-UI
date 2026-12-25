@@ -3,6 +3,7 @@ import { parseChangelog } from "../src/core/index.js";
 import {
   createWhatsNewAboutRow,
   createWhatsNewFallbackToast,
+  mountColorPickerPopover,
   mountWhatsNewModal,
 } from "../src/vanilla/index.js";
 
@@ -123,5 +124,50 @@ describe("Vanilla renderers", () => {
 
     handle.destroy();
     host.remove();
+  });
+
+  it("mounts vanilla ColorPickerPopover with format switching, presets, Escape, update, and destroy", () => {
+    const anchor = document.createElement("button");
+    document.body.appendChild(anchor);
+    const onPreview = vi.fn();
+    const onCommit = vi.fn();
+    const onClose = vi.fn();
+
+    const handle = mountColorPickerPopover({
+      anchor,
+      value: "#236e98",
+      presets: [
+        { label: "Indigo", hex: "#236e98" },
+        { label: "Rose", hex: "#e11d48" },
+      ],
+      allowClear: true,
+      resetValue: "#155dfc",
+      onPreview,
+      onCommit,
+      onClose,
+    });
+
+    expect(handle.element.querySelectorAll("[title]")).toHaveLength(0);
+    expect(handle.element.querySelector(".fui-cp-swatch-single")).not.toBeNull();
+
+    const rgbBtn = [...handle.element.querySelectorAll(".fui-cp-seg-btn")].find(
+      (btn) => btn.textContent === "RGB",
+    ) as HTMLButtonElement;
+    rgbBtn.click();
+    expect((handle.element.querySelector(".fui-cp-field--hex") as HTMLElement).hidden).toBe(true);
+
+    const roseDot = handle.element.querySelector('[aria-label="Rose"]') as HTMLButtonElement;
+    roseDot.click();
+    expect(onCommit).toHaveBeenLastCalledWith("#e11d48");
+
+    handle.update({ value: "#00ff00", previewColor: "oklch(0.5 0.14 140)" });
+    expect(handle.element.querySelector(".fui-cp-swatch-split")).not.toBeNull();
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    handle.destroy();
+    expect(handle.element.isConnected).toBe(false);
+    anchor.remove();
   });
 });

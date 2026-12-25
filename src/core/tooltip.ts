@@ -28,6 +28,10 @@ function fillTooltip(tip: HTMLElement, text: string) {
  */
 export function attachTooltipHost(root: Document | HTMLElement = document): () => void {
   const ownerDoc = root instanceof Document ? root : root.ownerDocument;
+  const isScoped = root !== ownerDoc;
+  if (isScoped && root instanceof HTMLElement) {
+    root.setAttribute("data-fui-tooltip-root", "");
+  }
   const tip = ownerDoc.createElement("div");
   tip.className = "fui-tooltip";
   tip.setAttribute("role", "tooltip");
@@ -105,6 +109,14 @@ export function attachTooltipHost(root: Document | HTMLElement = document): () =
       hide();
       return;
     }
+    if (!isScoped && el.closest("[data-fui-tooltip-root]")) {
+      hide();
+      return;
+    }
+    if (ownerDoc.body?.dataset.fuiDragging === "true" || el.closest("[data-fui-dragging='true']")) {
+      hide();
+      return;
+    }
     if (el === currentTarget && tip.dataset.visible === "true") return;
     scheduleShow(el, false);
   };
@@ -118,6 +130,8 @@ export function attachTooltipHost(root: Document | HTMLElement = document): () =
   const onFocusIn = (event: Event) => {
     const el = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tooltip]") : null;
     if (!el || !el.getAttribute("data-tooltip")) return;
+    if (!isScoped && el.closest("[data-fui-tooltip-root]")) return;
+    if (ownerDoc.body?.dataset.fuiDragging === "true" || el.closest("[data-fui-dragging='true']")) return;
     let keyboardFocused = true;
     try {
       keyboardFocused = el.matches(":focus-visible");
@@ -141,6 +155,9 @@ export function attachTooltipHost(root: Document | HTMLElement = document): () =
 
   return () => {
     hide();
+    if (isScoped && root instanceof HTMLElement) {
+      root.removeAttribute("data-fui-tooltip-root");
+    }
     root.removeEventListener("mouseover", onMouseOver);
     root.removeEventListener("mouseout", onMouseOut);
     root.removeEventListener("focusin", onFocusIn);

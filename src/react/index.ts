@@ -25,3 +25,8 @@ export {
   NotificationHistoryDrawer,
   type NotificationHistoryDrawerProps,
 } from "./NotificationHistoryDrawer.js";
+export {
+  ColorPickerPopover,
+  type ColorPickerPopoverProps,
+  type PreviewSwatchProps,
+} from "./ColorPickerPopover.js";

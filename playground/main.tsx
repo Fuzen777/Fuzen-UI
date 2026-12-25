@@ -5,11 +5,13 @@ import {
   NotificationStore,
   parseChangelog,
   releasesBetween,
+  type ColorPreset,
   type ThemeChoice,
   type UpdateOfferPhase,
   type WhatsNewMode,
 } from "../src/core/index.js";
 import {
+  ColorPickerPopover,
   NotificationBell,
   NotificationHistoryDrawer,
   ToastCard,
@@ -22,6 +24,7 @@ import {
 import {
   createNotificationHistoryDrawer,
   createToastHost,
+  mountColorPickerPopover,
   mountWhatsNewModal,
 } from "../src/vanilla/index.js";
 import { TitleBarDemo } from "./TitleBarDemo.js";
@@ -83,6 +86,187 @@ const TSUN_ICON = `<svg viewBox="0 0 1024 1024" aria-hidden="true">
 </svg>`;
 
 const allReleases = parseChangelog(SAMPLE_CHANGELOG);
+
+const SAMPLE_PRESETS: readonly ColorPreset[] = [
+  { label: "Slate", hex: "#64748b" },
+  { label: "Blue", hex: "#155dfc" },
+  { label: "Indigo", hex: "#236e98" },
+  { label: "Cyan", hex: "#0891b2" },
+  { label: "Teal", hex: "#167570" },
+  { label: "Emerald", hex: "#059669" },
+  { label: "Green", hex: "#2f7536" },
+  { label: "Lime", hex: "#65a30d" },
+  { label: "Amber", hex: "#d97706" },
+  { label: "Orange", hex: "#ea580c" },
+  { label: "Red", hex: "#dc2626" },
+  { label: "Rose", hex: "#e11d48" },
+  { label: "Violet", hex: "#7c3aed" },
+];
+
+type PickerDemoKind = "accent" | "presets" | "reset";
+
+function ColorPickerDemo({
+  renderer,
+  reducedMotion,
+}: {
+  renderer: "react" | "vanilla";
+  reducedMotion: boolean;
+}) {
+  const [active, setActive] = useState<PickerDemoKind | null>(null);
+  const [activeAnchor, setActiveAnchor] = useState<HTMLElement | null>(null);
+  const [accentHex, setAccentHex] = useState("#236e98");
+  const [taxonomyHex, setTaxonomyHex] = useState("#155dfc");
+  const [taxonomyCleared, setTaxonomyCleared] = useState(false);
+  const [resetHex, setResetHex] = useState("#236e98");
+
+  const togglePicker = (kind: PickerDemoKind, element: HTMLButtonElement) => {
+    if (active === kind) {
+      setActive(null);
+      setActiveAnchor(null);
+    } else {
+      setActive(kind);
+      setActiveAnchor(element);
+    }
+  };
+
+  useEffect(() => {
+    if (renderer !== "vanilla" || !active || !activeAnchor) return;
+    const handle = mountColorPickerPopover({
+      anchor: activeAnchor,
+      value: active === "accent" ? accentHex : active === "presets" ? taxonomyHex : resetHex,
+      previewColor:
+        active === "accent" ? `oklch(from ${accentHex} 0.50 min(c, 0.14) h)` : undefined,
+      presets: active === "presets" ? SAMPLE_PRESETS : undefined,
+      allowClear: active === "presets",
+      isCleared: active === "presets" ? taxonomyCleared : false,
+      onClear: () => setTaxonomyCleared(true),
+      resetValue: active === "reset" ? "#236e98" : undefined,
+      reducedMotion,
+      onPreview: (hex) => {
+        if (active === "accent") setAccentHex(hex);
+        else if (active === "presets") {
+          setTaxonomyCleared(false);
+          setTaxonomyHex(hex);
+        } else setResetHex(hex);
+      },
+      onCommit: (hex) => {
+        if (active === "accent") setAccentHex(hex);
+        else if (active === "presets") {
+          setTaxonomyCleared(false);
+          setTaxonomyHex(hex);
+        } else setResetHex(hex);
+      },
+      onClose: () => {
+        setActive(null);
+        setActiveAnchor(null);
+      },
+    });
+    return () => handle.destroy();
+  }, [renderer, active, activeAnchor, accentHex, taxonomyHex, taxonomyCleared, resetHex, reducedMotion]);
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Color Picker Popover</h2>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <button
+          type="button"
+          className="fui-btn fui-btn-secondary fui-btn-sm"
+          aria-haspopup="dialog"
+          aria-expanded={active === "accent"}
+          onClick={(event) => togglePicker("accent", event.currentTarget)}
+        >
+          <span
+            style={{
+              width: 12,
+              height: 12,
+              borderRadius: 4,
+              background: accentHex,
+              border: "1px solid var(--fui-border)",
+              display: "inline-block",
+            }}
+          />
+          <span>Normalized Accent ({accentHex.toUpperCase()})</span>
+        </button>
+
+        <button
+          type="button"
+          className="fui-btn fui-btn-secondary fui-btn-sm"
+          aria-haspopup="dialog"
+          aria-expanded={active === "presets"}
+          onClick={(event) => togglePicker("presets", event.currentTarget)}
+        >
+          <span
+            style={{
+              width: 12,
+              height: 12,
+              borderRadius: 9999,
+              background: taxonomyCleared ? "transparent" : taxonomyHex,
+              border: taxonomyCleared
+                ? "1px dashed var(--fui-fg-muted)"
+                : "1px solid var(--fui-border)",
+              display: "inline-block",
+            }}
+          />
+          <span>Presets + Clear ({taxonomyCleared ? "None" : taxonomyHex.toUpperCase()})</span>
+        </button>
+
+        <button
+          type="button"
+          className="fui-btn fui-btn-secondary fui-btn-sm"
+          aria-haspopup="dialog"
+          aria-expanded={active === "reset"}
+          onClick={(event) => togglePicker("reset", event.currentTarget)}
+        >
+          <span
+            style={{
+              width: 12,
+              height: 12,
+              borderRadius: 4,
+              background: resetHex,
+              border: "1px solid var(--fui-border)",
+              display: "inline-block",
+            }}
+          />
+          <span>Standalone Reset ({resetHex.toUpperCase()})</span>
+        </button>
+      </div>
+
+      {renderer === "react" && active && activeAnchor && (
+        <ColorPickerPopover
+          anchor={activeAnchor}
+          value={active === "accent" ? accentHex : active === "presets" ? taxonomyHex : resetHex}
+          previewColor={
+            active === "accent" ? `oklch(from ${accentHex} 0.50 min(c, 0.14) h)` : undefined
+          }
+          presets={active === "presets" ? SAMPLE_PRESETS : undefined}
+          allowClear={active === "presets"}
+          isCleared={active === "presets" ? taxonomyCleared : false}
+          onClear={() => setTaxonomyCleared(true)}
+          resetValue={active === "reset" ? "#236e98" : undefined}
+          reducedMotion={reducedMotion}
+          onPreview={(hex) => {
+            if (active === "accent") setAccentHex(hex);
+            else if (active === "presets") {
+              setTaxonomyCleared(false);
+              setTaxonomyHex(hex);
+            } else setResetHex(hex);
+          }}
+          onCommit={(hex) => {
+            if (active === "accent") setAccentHex(hex);
+            else if (active === "presets") {
+              setTaxonomyCleared(false);
+              setTaxonomyHex(hex);
+            } else setResetHex(hex);
+          }}
+          onClose={() => {
+            setActive(null);
+            setActiveAnchor(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
 
 function NotificationsDemo({
   renderer,
@@ -472,6 +656,8 @@ function Playground() {
         sound={sound}
         onToggleSound={() => setSound((v) => !v)}
       />
+
+      <ColorPickerDemo renderer={renderer} reducedMotion={reducedMotion} />
 
       <div ref={vanillaRef} />
       </div>
