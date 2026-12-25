@@ -2,6 +2,18 @@
 
 All notable changes to `@fuzen/ui` follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.5.0 · 2026-12-25
+
+### Features
+
+- **Shared Color Picker Popover** - Added a zero-dependency color picker popover (`@fuzen/ui/react` and `@fuzen/ui/vanilla`) with a full-bleed saturation/brightness canvas, stacked hue slider, segmented HEX/RGB/HSL inputs, smart Copy and Paste detection, adaptive contrast-normalized split swatch, and optional presets/reset footer, backed by pure color math helpers under `@fuzen/ui/core`.
+- **Shared Notifications System** - Added unified Style A2 toast notifications (`12 px` radius, no side stripe, subtle Warning/Error wash, `2 px` countdown rail, silent default, burst coalescing, global hover pause, and async Undo/Retry states) along with a Notification Bell and right slide-over Notification History drawer for both React and plain JavaScript.
+- **Tauri Desktop Toast Overlay** - Added the zero-daemon `tauri-plugin-fuzen-notifications` plugin (`@fuzen/ui/tauri/react` and `@fuzen/ui/tauri/vanilla`) for floating desktop notifications that coordinate stacking across simultaneous Fuzen apps, suppress during fullscreen or Do Not Disturb, and manage Windows `AppUserModelId` registration and Start Menu shortcut repair.
+
+### Improved
+
+- **Scoped Tooltip Hosting** - Scoped tooltip containers now prevent duplicate tooltips when a document-level tooltip host is also active, and stay quiet while dragging color sliders.
+
 ## 0.4.0 · 2026-12-25
 
 ### Features
