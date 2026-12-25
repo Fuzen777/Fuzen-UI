@@ -2,6 +2,21 @@
 
 All notable changes to `@fuzen/ui` follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.6.0 · 2026-12-25
+
+### Features
+
+- **Shared Context Menu** - Added a shared right-click context menu for React and plain JavaScript with keyboard navigation, submenus, viewport-aware positioning, and native right-click menu suppression.
+
+### Improved
+
+- **Frameless Title Bar Border Sync** - Automatically syncs Windows' native top caption border and dark-mode frame hint with the app's active title bar theme.
+
+### Fixed
+
+- **Desktop Notification Overlay Freezing** - Desktop notifications no longer freeze the overlay or host application when showing, resizing, clicking, or dismissing.
+- **Overlay Shutdown Stability** - Clearing notifications when an app exits no longer triggers a shutdown error.
+
 ## 0.5.0 · 2026-12-25
 
 ### Features
