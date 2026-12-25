@@ -9,11 +9,11 @@ export type ChangeKind =
 
 export const KIND_ORDER: readonly ChangeKind[] = [
   "recap",
+  "upgrade",
+  "breaking",
   "feature",
   "improved",
   "fix",
-  "breaking",
-  "upgrade",
   "known",
 ] as const;
 
@@ -32,6 +32,8 @@ export interface ChangelogItem {
   label: string | null;
   /** Remaining inline Markdown (`**bold**`, `` `code` ``, `[text](https://...)`). */
   body: string;
+  /** Optional Lucide kebab-case icon slug extracted from `<!-- icon: name -->`. */
+  icon?: string;
 }
 
 export interface ChangelogGroup {

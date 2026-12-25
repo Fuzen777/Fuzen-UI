@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { parseChangelog } from "../src/core/index.js";
+import { clearRegisteredChangelogIcons, parseChangelog, registerChangelogIcons } from "../src/core/index.js";
 import {
   WhatsNewAboutRow,
   WhatsNewFallbackToast,
@@ -16,14 +16,25 @@ Main intro copy.
 
 ### Features
 
-- **Card One** - First card description.
-- **Card Two** - Second card description.
+- **Card One** - First card description. <!-- icon: languages -->
+- **Card Two** - Second card description. <!-- icon: unknown-missing-icon -->
 
 ### Fixed
 
-- **Row Fix** - Uses hyphen separator.
+- **Rail Fix** - Renders inside a single-item left-rail. <!-- icon: wrench -->
+
+### Improved
+
+- **Row Imp** - Uses hyphen separator when mixed with unlabeled bullets.
+- Plain unlabeled improvement bullet.
 
 ## 0.2.9 · 2026-12-18
+
+### Features
+
+- **Single Feature** - Full-width bordered feature card.
+
+## 0.2.8 · 2026-12-15
 
 ### Features
 
@@ -31,7 +42,7 @@ Main intro copy.
 `);
 
 describe("WhatsNewModal (React)", () => {
-  it("renders single post-update release with feature cards, hyphen bullet rows, and no title=", () => {
+  it("renders Icon + Divider headers, feature cards, B2 left-rail cards, fallback rows, inline icons, and no title=", () => {
     const onClose = vi.fn();
     const onOpenHistory = vi.fn();
     const { container } = render(
@@ -50,9 +61,18 @@ describe("WhatsNewModal (React)", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText("Card One")).toBeInTheDocument();
     expect(screen.getByText("Update extension first.")).toBeInTheDocument();
-    // Bullet row MUST render as "Label - Definition" (no colon)
-    const row = screen.getByText("Row Fix").closest(".fui-note-content");
-    expect(row?.textContent).toBe("Row Fix - Uses hyphen separator.");
+    // Icon + Divider headers
+    expect(container.querySelectorAll(".fui-kind-heading-icon")).toHaveLength(3);
+    expect(container.querySelectorAll(".fui-group-rule")).toHaveLength(3);
+    // Built-in icon renders for Card One and Rail Fix; unknown icon omits silently on Card Two
+    expect(screen.getByText("Card One").closest(".fui-item-title-row")?.querySelector(".fui-item-icon")).not.toBeNull();
+    expect(screen.getByText("Card Two").closest(".fui-item-title-row")).toBeNull();
+    // Single-item labeled non-Feature renders as full-width B2 left-rail card
+    expect(container.querySelectorAll(".fui-rail-grid--single .fui-rail-card")).toHaveLength(1);
+    expect(screen.getByText("Rail Fix").closest(".fui-item-title-row")?.querySelector(".fui-item-icon")).not.toBeNull();
+    // Mixed labeled + unlabeled group falls back to hyphen bullet rows ("Label - Definition")
+    const row = screen.getByText("Row Imp").closest(".fui-note-content");
+    expect(row?.textContent).toBe("Row Imp - Uses hyphen separator when mixed with unlabeled bullets.");
     // Zero native title= attributes
     expect(container.querySelectorAll("[title]")).toHaveLength(0);
 
@@ -63,23 +83,71 @@ describe("WhatsNewModal (React)", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("renders single-item Features full-width and supports icons, registry, and resolveIcon precedence", () => {
+    clearRegisteredChangelogIcons();
+    registerChangelogIcons({ "custom-reg": '<svg data-testid="reg-svg"></svg>' });
+    const iconRelease = parseChangelog(`
+## 1.2.0 · 2026-12-25
+### Features
+- **Solo Feature** - Full-width card. <!-- icon: custom-reg -->
+`);
+
+    const { container, rerender } = render(
+      <WhatsNewModal
+        mode="post-update"
+        appName="Koma"
+        currentVersion="1.2.0"
+        releases={iconRelease}
+        onClose={() => {}}
+      />,
+    );
+    expect(container.querySelectorAll(".fui-feature-grid--single .fui-feature-card")).toHaveLength(1);
+    expect(container.querySelector('[data-testid="reg-svg"]')).not.toBeNull();
+
+    rerender(
+      <WhatsNewModal
+        mode="post-update"
+        appName="Koma"
+        currentVersion="1.2.0"
+        releases={iconRelease}
+        icons={{ "custom-reg": '<svg data-testid="prop-svg"></svg>' }}
+        onClose={() => {}}
+      />,
+    );
+    expect(container.querySelector('[data-testid="prop-svg"]')).not.toBeNull();
+
+    rerender(
+      <WhatsNewModal
+        mode="post-update"
+        appName="Koma"
+        currentVersion="1.2.0"
+        releases={iconRelease}
+        icons={{ "custom-reg": '<svg data-testid="prop-svg"></svg>' }}
+        resolveIcon={() => <svg data-testid="resolver-svg" />}
+        onClose={() => {}}
+      />,
+    );
+    expect(container.querySelector('[data-testid="resolver-svg"]')).not.toBeNull();
+    clearRegisteredChangelogIcons();
+  });
+
   it("renders multi-patch accordion and falls back unlabeled features to list rows", () => {
     render(
       <WhatsNewModal
         mode="post-update"
         appName="Koma"
         currentVersion="0.3.0"
-        previousVersion="0.2.8"
+        previousVersion="0.2.7"
         releases={releases}
         onClose={() => {}}
       />,
     );
 
-    expect(screen.getByText("2 releases since v0.2.8")).toBeInTheDocument();
-    const secondTrigger = screen.getByRole("button", { name: /v0\.2\.9/i });
-    expect(secondTrigger).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(secondTrigger);
-    expect(secondTrigger).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("3 releases since v0.2.7")).toBeInTheDocument();
+    const thirdTrigger = screen.getByRole("button", { name: /v0\.2\.8/i });
+    expect(thirdTrigger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(thirdTrigger);
+    expect(thirdTrigger).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Plain unlabeled feature bullet.")).toBeInTheDocument();
   });
 
@@ -240,6 +308,9 @@ describe("WhatsNewModal (React)", () => {
     const drawerToggle = screen.getByRole("button", { name: /Recap.*Major release highlights/i });
     expect(drawerToggle).toHaveAttribute("aria-expanded", "true");
     expect(drawerToggle).toHaveTextContent("Hide ▴");
+    // No trailing divider rule inside Recap drawer header
+    expect(drawerToggle.querySelector(".fui-group-rule")).toBeNull();
+    expect(drawerToggle.querySelector(".fui-kind-heading-icon")).not.toBeNull();
     expect(container.querySelectorAll(".fui-recap-card")).toHaveLength(2);
     expect(container.querySelectorAll(".fui-recap-card--unlabeled")).toHaveLength(1);
     expect(screen.getByText("Milestone One")).toBeInTheDocument();
@@ -263,10 +334,13 @@ describe("WhatsNewModal (React)", () => {
 
     expect(screen.getByRole("button", { name: "All" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Features" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Improved" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Fixed" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Upgrading" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Breaking" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Recap" })).not.toBeInTheDocument();
+    // Filter chips render icons instead of dots
+    expect(screen.getByRole("button", { name: "Features" }).querySelector(".fui-filter-chip-icon")).not.toBeNull();
 
     const withUpgradeAndRecap = parseChangelog(`
 ## 1.0.0 · 2026-12-21

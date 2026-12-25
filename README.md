@@ -31,12 +31,42 @@ allow-remote=root
 
 ## Entry Points
 
-- `@fuzen/ui/core` — pure changelog parser, types, inline span sanitizer, icons, theme button logic, and tooltip host.
+- `@fuzen/ui/core` — pure changelog parser, types, inline span sanitizer, curated Lucide icons + registry, theme button logic, and tooltip host.
 - `@fuzen/ui/styles.css` — self-contained CSS-variable stylesheet.
-- `@fuzen/ui/react` — `WhatsNewModal`, `WhatsNewAboutRow`, `WhatsNewFallbackToast`, `ReleaseBody`, `VersionAccordion`.
+- `@fuzen/ui/react` — `WhatsNewModal`, `WhatsNewAboutRow`, `WhatsNewFallbackToast`, `ReleaseBody`, `KindHeader`, `KindPill`, `VersionAccordion`.
 - `@fuzen/ui/vanilla` — `createWhatsNewModal`, `mountWhatsNewModal`, `createWhatsNewAboutRow`, `createWhatsNewFallbackToast`.
+- `@fuzen/ui/vite` — `fuzenChangelogIcons` Vite plugin to extract only the Lucide icons referenced in `CHANGELOG.md` (supports `lucide-react`, `lucide`, and `lucide-static`).
 - `@fuzen/ui/tauri/react` — `TitleBar`, `WindowControls`, `ThemeButton`. Needs `@tauri-apps/api`.
 - `@fuzen/ui/tauri/vanilla` — `mountTitleBar`, `mountWindowControls`, `mountThemeButton`. Needs `@tauri-apps/api`.
+
+## Optional Per-Item Changelog Icons
+
+Any changelog bullet may include a hidden HTML comment naming a Lucide icon (invisible on GitHub Releases and Markdown viewers):
+
+```markdown
+- **Translate Page** - Shows Japanese text in English. <!-- icon: languages -->
+```
+
+Built-in curated icons (`ITEM_ICON_NAMES`) work with zero configuration. To unlock the full Lucide catalog at build time with zero runtime bloat, add the Vite plugin:
+
+```ts
+// vite.config.ts
+import { fuzenChangelogIcons } from "@fuzen/ui/vite";
+
+export default defineConfig({
+  plugins: [react(), fuzenChangelogIcons({ changelog: "../CHANGELOG.md" })],
+});
+```
+
+```ts
+// main.ts / main.tsx
+import { registerChangelogIcons } from "@fuzen/ui/core";
+import changelogIcons from "virtual:fuzen-changelog-icons";
+
+registerChangelogIcons(changelogIcons);
+```
+
+You can also pass `icons={changelogIcons}` or a custom `resolveIcon` callback directly to `WhatsNewModal`, `ReleaseBody`, or `createWhatsNewModal`. Add `@fuzen/ui/vite/client` to `tsconfig.json` `types` (or reference it in a `.d.ts` file) for module typing.
 
 ## Title Bar
 

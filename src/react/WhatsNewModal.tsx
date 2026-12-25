@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ICONS } from "../core/icons.js";
+import { ICONS, KIND_ICONS } from "../core/icons.js";
 import {
   filterReleases,
   formatBytes,
@@ -14,7 +14,7 @@ import {
   type WhatsNewCallbacks,
   type WhatsNewMode,
 } from "../core/types.js";
-import { KindPill, ReleaseBody, SvgIcon } from "./ReleaseBody.js";
+import { KindPill, ReleaseBody, SvgIcon, type IconResolver } from "./ReleaseBody.js";
 import { VersionAccordion } from "./VersionAccordion.js";
 
 export interface WhatsNewModalProps extends WhatsNewCallbacks {
@@ -31,6 +31,10 @@ export interface WhatsNewModalProps extends WhatsNewCallbacks {
   reducedMotion?: boolean;
   /** Attaches the built-in `DESIGN.md` tooltip host to the modal container (default: `true`). */
   manageTooltips?: boolean;
+  /** Optional map of Lucide icon names to SVG strings (for example from `virtual:fuzen-changelog-icons`). */
+  icons?: Readonly<Record<string, string>>;
+  /** Optional custom resolver for per-item icons. */
+  resolveIcon?: IconResolver;
 }
 
 function renderIconSlot(icon: ReactNode) {
@@ -79,6 +83,8 @@ export function WhatsNewModal({
   offer,
   reducedMotion = false,
   manageTooltips = true,
+  icons,
+  resolveIcon,
   onClose,
   onOpenHistory,
   onOpenExternal,
@@ -398,7 +404,9 @@ export function WhatsNewModal({
                     aria-pressed={pressed}
                     onClick={() => setHistoryFilter(option)}
                   >
-                    {option !== "all" && <span className="fui-kind-dot" aria-hidden="true" />}
+                    {option !== "all" && (
+                      <SvgIcon svg={KIND_ICONS[option]} className="fui-filter-chip-icon" />
+                    )}
                     <span>{option === "all" ? "All" : KIND_LABELS[option]}</span>
                   </button>
                 );
@@ -454,6 +462,8 @@ export function WhatsNewModal({
                       releases={releases}
                       openVersions={openVersions}
                       currentVersion={currentVersion}
+                      icons={icons}
+                      resolveIcon={resolveIcon}
                       onToggleVersion={toggleVersion}
                       onOpenExternal={openExternal}
                     />
@@ -465,6 +475,8 @@ export function WhatsNewModal({
                     <ReleaseBody
                       release={singleRelease}
                       startRiseOrder={previousVersion ? 1 : 0}
+                      icons={icons}
+                      resolveIcon={resolveIcon}
                       onOpenExternal={openExternal}
                     />
                   </div>
@@ -499,6 +511,8 @@ export function WhatsNewModal({
                 releases={filteredHistory}
                 openVersions={openVersions}
                 currentVersion={currentVersion}
+                icons={icons}
+                resolveIcon={resolveIcon}
                 onToggleVersion={toggleVersion}
                 onOpenExternal={openExternal}
               />
@@ -564,6 +578,8 @@ export function WhatsNewModal({
                   <ReleaseBody
                     release={singleRelease}
                     startRiseOrder={3}
+                    icons={icons}
+                    resolveIcon={resolveIcon}
                     onOpenExternal={openExternal}
                   />
                 </div>
@@ -574,6 +590,8 @@ export function WhatsNewModal({
                     releases={releases}
                     openVersions={openVersions}
                     currentVersion={activeOffer.targetVersion}
+                    icons={icons}
+                    resolveIcon={resolveIcon}
                     onToggleVersion={toggleVersion}
                     onOpenExternal={openExternal}
                   />

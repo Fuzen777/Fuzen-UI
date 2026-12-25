@@ -4,6 +4,12 @@ export {
   WhatsNewFallbackToast,
   type WhatsNewFallbackToastProps,
 } from "./WhatsNewFallbackToast.js";
-export { ReleaseBody, KindPill, type ReleaseBodyProps } from "./ReleaseBody.js";
+export {
+  ReleaseBody,
+  KindPill,
+  KindHeader,
+  type ReleaseBodyProps,
+  type IconResolver,
+} from "./ReleaseBody.js";
 export { VersionAccordion, type VersionAccordionProps } from "./VersionAccordion.js";
 export { InlineText, type InlineTextProps } from "./InlineText.js";

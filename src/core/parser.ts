@@ -13,6 +13,8 @@ import {
 } from "./types.js";
 
 const HTML_COMMENT_RE = /<!--[\s\S]*?-->/g;
+const ICON_COMMENT_RE = /<!--\s*icon\s*:\s*([a-z0-9][a-z0-9-]*)\s*-->/gi;
+const SINGLE_ICON_COMMENT_RE = /^<!--\s*icon\s*:\s*([a-z0-9][a-z0-9-]*)\s*-->$/i;
 const VERSION_SECTION_RE =
   /^##\s+(?:\[v?(\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)\]\([^)]*\)|v?(\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?))(?:\s*[·\-–]\s*(\d{4}-\d{2}-\d{2}))?\s*$/;
 const ANY_H2_RE = /^##\s+/;
@@ -135,24 +137,27 @@ function unwrapStandaloneBold(paragraph: string): string | null {
   return inner.trim() || null;
 }
 
-/** Parses one bullet item, extracting an optional label by strict format precedence. */
+/** Parses one bullet item, extracting an optional icon comment and label by strict precedence. */
 export function parseItem(rawText: string, options?: ParseChangelogOptions): ChangelogItem {
-  const text = rawText.trim();
+  let icon: string | undefined;
+  ICON_COMMENT_RE.lastIndex = 0;
+  const iconMatch = ICON_COMMENT_RE.exec(rawText);
+  if (iconMatch) {
+    icon = iconMatch[1].toLowerCase();
+  }
+  const text = rawText.replace(ICON_COMMENT_RE, "").trim();
+
+  const build = (label: string | null, body: string): ChangelogItem =>
+    icon ? { label, body, icon } : { label, body };
 
   const canonical = CANONICAL_HYPHEN_LABEL_RE.exec(text);
   if (canonical) {
-    return {
-      label: canonical[1].trim(),
-      body: canonical[2].trim(),
-    };
+    return build(canonical[1].trim(), canonical[2].trim());
   }
 
   const boldColon = LEGACY_BOLD_COLON_LABEL_RE.exec(text);
   if (boldColon) {
-    return {
-      label: boldColon[1].trim(),
-      body: boldColon[2].trim(),
-    };
+    return build(boldColon[1].trim(), boldColon[2].trim());
   }
 
   if (options?.allowPlainColonLabel) {
@@ -161,19 +166,26 @@ export function parseItem(rawText: string, options?: ParseChangelogOptions): Cha
       const candidate = plainColon[1].trim();
       const lower = candidate.toLowerCase();
       if (!lower.includes("http") && !candidate.includes("`") && !candidate.includes("**")) {
-        return {
-          label: candidate,
-          body: plainColon[2].trim(),
-        };
+        return build(candidate, plainColon[2].trim());
       }
     }
   }
 
-  return { label: null, body: text };
+  return build(null, text);
+}
+
+/** Extracts unique sorted lowercase kebab-case icon slugs from `<!-- icon: name -->` comments. */
+export function extractChangelogIconNames(markdown: string): string[] {
+  const names = new Set<string>();
+  ICON_COMMENT_RE.lastIndex = 0;
+  for (const match of markdown.matchAll(ICON_COMMENT_RE)) {
+    names.add(match[1].toLowerCase());
+  }
+  return [...names].sort();
 }
 
 function stripComments(text: string): string {
-  return text.replace(HTML_COMMENT_RE, "");
+  return text.replace(HTML_COMMENT_RE, (match) => (SINGLE_ICON_COMMENT_RE.test(match) ? match : ""));
 }
 
 function sortAndMergeGroups(groups: ChangelogGroup[]): ChangelogGroup[] {
@@ -215,7 +227,7 @@ export function parseReleaseBody(
 
   const flushParagraph = () => {
     if (paragraphLines.length === 0) return;
-    const joined = paragraphLines.join(" ").trim();
+    const joined = paragraphLines.join(" ").replace(ICON_COMMENT_RE, "").trim();
     paragraphLines = [];
     if (!joined) return;
 
@@ -434,12 +446,25 @@ export function parseInlineSpans(text: string): InlineSpan[] {
 }
 
 /**
- * Returns `true` when a group qualifies for the 2-column feature card layout:
+ * Returns `true` when a group qualifies for the bordered feature card layout:
  * it must be a `feature` group where every item has a non-empty extracted label.
  */
 export function shouldRenderFeatureCards(group: ChangelogGroup): boolean {
   return (
     group.kind === "feature" &&
+    group.items.length > 0 &&
+    group.items.every((item) => item.label !== null && item.label.trim().length > 0)
+  );
+}
+
+/**
+ * Returns `true` when a group qualifies for the Option B2 Left-Rail layout:
+ * any non-`feature`, non-`recap` group where every item has a non-empty extracted label.
+ */
+export function shouldRenderRailCards(group: ChangelogGroup): boolean {
+  return (
+    group.kind !== "feature" &&
+    group.kind !== "recap" &&
     group.items.length > 0 &&
     group.items.every((item) => item.label !== null && item.label.trim().length > 0)
   );

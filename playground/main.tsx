@@ -15,30 +15,39 @@ import "../src/styles/styles.css";
 
 const SAMPLE_CHANGELOG = `# Changelog
 
-## 0.3.0 · 2026-12-20
+## 1.0.0 · 2026-12-24
 
 **Browser Extension 0.5.13 or newer is required for single torrent notifications.**
 
 Streamlines downloads with border-hugging progress bars and unified toast stacking.
 
-### Features
+### Recap
 
-- **Border-Hugging Progress** - Progress bars sit flush along row bottoms without extra height.
-- **Progress Bar Height** - Pick Normal (\`4px\`), Medium (\`6px\`), or Tall (\`8px\`) in Settings.
+- **Unified Design** - Shared layout, semantic colors, and tooltips across apps. <!-- icon: palette -->
+- **Faster Sync** - Instant status updates with lower memory overhead. <!-- icon: zap -->
 
-### Improved
+### Upgrading
 
-- **Torrent Row Density** - Dynamic padding keeps status labels clear of taller bars.
-
-### Fixed
-
-- **Duplicate Magnet Alerts**: Adopted \`.torrent\` files no longer trigger a second toast.
+- **Update Extension** - Install Browser Extension 0.5.13 or newer after updating. <!-- icon: circle-arrow-up -->
 
 ### Breaking
 
-- **Legacy Native Host** - Extension builds older than \`0.5.10\` must update first.
+- **Legacy Native Host** - Extension builds older than \`0.5.10\` must update first. <!-- icon: file-warning -->
 
-## 0.2.9 · 2026-12-18
+### Features
+
+- **Border-Hugging Progress** - Progress bars sit flush along row bottoms without extra height. <!-- icon: sliders-horizontal -->
+- **Progress Bar Height** - Pick Normal (\`4px\`), Medium (\`6px\`), or Tall (\`8px\`) in Settings. <!-- icon: layout-grid -->
+
+### Improved
+
+- **Torrent Row Density** - Dynamic padding keeps status labels clear of taller bars. <!-- icon: arrow-up-down -->
+
+### Fixed
+
+- **Duplicate Magnet Alerts**: Adopted \`.torrent\` files no longer trigger a second toast. <!-- icon: bell -->
+
+## 0.9.9 · 2026-12-18
 
 ### Features
 
@@ -46,7 +55,7 @@ Streamlines downloads with border-hugging progress bars and unified toast stacki
 
 ### Fixed
 
-- **Filter Reset** - Clearing the search box restores the previous filter pill.
+- **Filter Reset** - Clearing the search box restores the previous filter pill. <!-- icon: funnel -->
 `;
 
 const TSUN_ICON = `<svg viewBox="0 0 1024 1024" aria-hidden="true">

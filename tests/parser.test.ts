@@ -1,18 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
+  clearRegisteredChangelogIcons,
   compareVersions,
+  extractChangelogIconNames,
   filterReleases,
   formatBytes,
   fromChangelogSections,
+  getChangelogIconSvg,
   isSafeWebUrl,
+  ITEM_ICON_NAMES,
+  ITEM_ICONS,
   normalizeKind,
   parseChangelog,
   parseInlineSpans,
   parseItem,
   parseReleaseBody,
+  registerChangelogIcons,
   releasesBetween,
   releasesUpTo,
   shouldRenderFeatureCards,
+  shouldRenderRailCards,
   summarizeKinds,
 } from "../src/core/index.js";
 
@@ -77,6 +84,22 @@ describe("parseItem", () => {
       body: "Fixed **Settings** crash on startup.",
     });
   });
+
+  it("extracts trailing and leading <!-- icon: name --> comments and omits icon when absent", () => {
+    expect(parseItem("**Translate Page** - Translates text. <!-- icon: Languages -->")).toEqual({
+      label: "Translate Page",
+      body: "Translates text.",
+      icon: "languages",
+    });
+    expect(parseItem("<!-- icon: eye-off --> **Hide Timer** - Hides duration.")).toEqual({
+      label: "Hide Timer",
+      body: "Hides duration.",
+      icon: "eye-off",
+    });
+    const plain = parseItem("**No Icon** - Standard bullet.");
+    expect(plain).toEqual({ label: "No Icon", body: "Standard bullet." });
+    expect("icon" in plain).toBe(false);
+  });
 });
 
 describe("parseReleaseBody", () => {
@@ -107,12 +130,39 @@ First intro paragraph.
 ### Breaking Changes
 
 - **Old API** - Removed endpoint.
+
+### Upgrading
+
+- **Migrate Config** - Re-save settings once.
 `);
 
     expect(body.notice).toBe("This release requires extension 0.5.13 or newer.");
     expect(body.intro).toEqual(["First intro paragraph."]);
-    expect(body.groups.map((g) => g.kind)).toEqual(["recap", "feature", "fix", "breaking"]);
-    expect(body.groups[1].items).toHaveLength(2);
+    expect(body.groups.map((g) => g.kind)).toEqual([
+      "recap",
+      "upgrade",
+      "breaking",
+      "feature",
+      "fix",
+    ]);
+    expect(body.groups[3].items).toHaveLength(2);
+  });
+
+  it("strips stray icon comments from intro and preserves bullet icon comments", () => {
+    const body = parseReleaseBody(`
+<!-- through: abc1234 -->
+Intro line. <!-- icon: ignored-here -->
+
+### Features
+
+- **Custom Icon** - Works cleanly. <!-- icon: app-window -->
+`);
+    expect(body.intro).toEqual(["Intro line."]);
+    expect(body.groups[0].items[0]).toEqual({
+      label: "Custom Icon",
+      body: "Works cleanly.",
+      icon: "app-window",
+    });
   });
 
   it("does not treat a mixed bold paragraph as a standalone notice", () => {
@@ -236,7 +286,7 @@ describe("helpers", () => {
     ]);
   });
 
-  it("decides feature cards strictly when every feature item is labeled", () => {
+  it("decides feature cards and left-rail cards strictly when every item is labeled", () => {
     expect(
       shouldRenderFeatureCards({
         kind: "feature",
@@ -261,6 +311,60 @@ describe("helpers", () => {
         items: [{ label: "A", body: "One" }],
       }),
     ).toBe(false);
+
+    expect(
+      shouldRenderRailCards({
+        kind: "fix",
+        title: "Fixed",
+        items: [{ label: "A", body: "One" }],
+      }),
+    ).toBe(true);
+    expect(
+      shouldRenderRailCards({
+        kind: "upgrade",
+        title: "Upgrading",
+        items: [
+          { label: "A", body: "One" },
+          { label: null, body: "Two" },
+        ],
+      }),
+    ).toBe(false);
+    expect(
+      shouldRenderRailCards({
+        kind: "feature",
+        title: "Features",
+        items: [{ label: "A", body: "One" }],
+      }),
+    ).toBe(false);
+    expect(
+      shouldRenderRailCards({
+        kind: "recap",
+        title: "Recap",
+        items: [{ label: "A", body: "One" }],
+      }),
+    ).toBe(false);
+  });
+
+  it("extracts unique icon slugs and resolves icons with correct precedence", () => {
+    expect(
+      extractChangelogIconNames(
+        "- **A** - 1 <!-- icon: languages -->\n- **B** - 2 <!-- icon: App-Window -->\n- **C** - 3 <!-- icon: languages -->",
+      ),
+    ).toEqual(["app-window", "languages"]);
+
+    expect(ITEM_ICON_NAMES.length).toBeGreaterThan(40);
+    expect(getChangelogIconSvg("languages")).toBe(ITEM_ICONS.languages);
+    expect(getChangelogIconSvg("nonexistent-icon-xyz")).toBeNull();
+
+    clearRegisteredChangelogIcons();
+    registerChangelogIcons({ "custom-slug": "<svg data-src='reg'/>", languages: "<svg data-src='reg-lang'/>" });
+    expect(getChangelogIconSvg("custom-slug")).toBe("<svg data-src='reg'/>");
+    expect(getChangelogIconSvg("languages")).toBe("<svg data-src='reg-lang'/>");
+    expect(getChangelogIconSvg("languages", { languages: "<svg data-src='extra'/>" })).toBe(
+      "<svg data-src='extra'/>",
+    );
+    clearRegisteredChangelogIcons();
+    expect(getChangelogIconSvg("custom-slug")).toBeNull();
   });
 
   it("summarizes, filters, and formats bytes", () => {

@@ -562,7 +562,19 @@
   outline-offset: 2px;
 }
 
-/* Kind pills & category summary */
+.fui-filter-chip-icon {
+  display: inline-flex;
+  color: var(--fui-kind-color);
+  flex-shrink: 0;
+}
+
+.fui-filter-chip-icon svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
+/* Kind pills, Icon + Divider headers & category summary */
 .fui-summary-bar {
   display: flex;
   flex-wrap: wrap;
@@ -583,13 +595,25 @@
   align-items: center;
   gap: 6px;
   height: 22px;
-  padding: 0 8px;
+  padding: 0 9px 0 7px;
   border-radius: 9999px;
   font-size: 12px;
   font-weight: 500;
   line-height: 1;
   background: color-mix(in srgb, var(--fui-kind-color) 14%, transparent);
   color: color-mix(in srgb, var(--fui-kind-color), var(--fui-fg) var(--fui-badge-text-mix));
+}
+
+.fui-kind-icon {
+  display: inline-flex;
+  color: var(--fui-kind-color);
+  flex-shrink: 0;
+}
+
+.fui-kind-icon svg {
+  width: 12px;
+  height: 12px;
+  display: block;
 }
 
 .fui-kind-dot {
@@ -619,30 +643,125 @@
 .fui-release-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .fui-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
 }
 
 .fui-group-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  width: 100%;
 }
 
-/* 2-column feature cards (collapse to 1 column below 560px) */
+.fui-kind-heading {
+  display: inline-flex;
+  align-items: center;
+}
+
+.fui-kind-heading-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.fui-kind-heading-icon {
+  display: inline-flex;
+  color: var(--fui-kind-color);
+  flex-shrink: 0;
+}
+
+.fui-kind-heading-icon svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.fui-kind-heading-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: color-mix(in srgb, var(--fui-kind-color), var(--fui-fg) 28%);
+}
+
+.fui-kind-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--fui-kind-color) 14%, transparent);
+  color: color-mix(in srgb, var(--fui-kind-color), var(--fui-fg) 32%);
+}
+
+.fui-group-rule {
+  flex: 1;
+  height: 1px;
+  background: var(--fui-border-soft);
+  min-width: 16px;
+}
+
+/* Optional per-item inline title icon (Neutral -> Semantic Hover) */
+.fui-item-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.fui-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--fui-fg-secondary);
+  transition: color 180ms var(--fui-ease);
+}
+
+.fui-item-icon svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+/* 2-column feature cards (full-width when single item; collapse to 1 column below 560px) */
 .fui-feature-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
+.fui-feature-grid--single {
+  grid-template-columns: 1fr;
+}
+
+/* Option B2 Left-Rail grid for labeled non-Feature categories */
+.fui-rail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.fui-rail-grid--single {
+  grid-template-columns: 1fr;
+}
+
 @container (max-width: 559px) {
   .fui-feature-grid,
+  .fui-rail-grid,
   .fui-recap-grid {
     grid-template-columns: 1fr;
   }
@@ -650,6 +769,7 @@
 
 @media (max-width: 559px) {
   .fui-feature-grid,
+  .fui-rail-grid,
   .fui-recap-grid {
     grid-template-columns: 1fr;
   }
@@ -720,6 +840,55 @@
 }
 
 .fui-feature-card:hover .fui-feature-card-body {
+  color: var(--fui-fg);
+}
+
+.fui-feature-card:hover .fui-item-icon,
+.fui-rail-card:hover .fui-item-icon,
+.fui-recap-card:hover .fui-item-icon {
+  color: var(--fui-kind-color);
+}
+
+/* Option B2 Left-Rail card */
+.fui-rail-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 9px 12px;
+  border-left: 2px solid color-mix(in srgb, var(--fui-kind-color) 52%, transparent);
+  border-radius: 0 7px 7px 0;
+  background: color-mix(in srgb, var(--fui-control) 34%, var(--fui-surface));
+  transition: border-color 180ms var(--fui-ease), background-color 180ms var(--fui-ease);
+}
+
+.fui-rail-card:hover {
+  border-left-color: var(--fui-kind-color);
+  background: color-mix(in srgb, var(--fui-kind-color) 7%, var(--fui-control));
+}
+
+.fui-rail-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--fui-fg);
+  overflow-wrap: anywhere;
+  transition: color 180ms var(--fui-ease);
+}
+
+.fui-rail-card:hover .fui-rail-card-title {
+  color: color-mix(in srgb, var(--fui-kind-color), var(--fui-fg) 38%);
+}
+
+.fui-rail-card-body {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--fui-fg-secondary);
+  overflow-wrap: anywhere;
+  transition: color 180ms var(--fui-ease);
+}
+
+.fui-rail-card:hover .fui-rail-card-body {
   color: var(--fui-fg);
 }
 
@@ -858,6 +1027,10 @@
   padding-left: 12px;
   overflow-wrap: anywhere;
   user-select: text;
+}
+
+.fui-recap-card-body--flush {
+  padding-left: 0;
 }
 
 .fui-recap-card--unlabeled {
@@ -1463,6 +1636,12 @@
 [data-fui-reduced-motion="true"] .fui-acc-chevron,
 [data-fui-reduced-motion="true"] .fui-feature-card,
 [data-fui-reduced-motion="true"] .fui-feature-card::before,
+[data-fui-reduced-motion="true"] .fui-feature-card-title,
+[data-fui-reduced-motion="true"] .fui-feature-card-body,
+[data-fui-reduced-motion="true"] .fui-rail-card,
+[data-fui-reduced-motion="true"] .fui-rail-card-title,
+[data-fui-reduced-motion="true"] .fui-rail-card-body,
+[data-fui-reduced-motion="true"] .fui-item-icon,
 [data-fui-reduced-motion="true"] .fui-recap-drawer-head,
 [data-fui-reduced-motion="true"] .fui-recap-drawer-panel,
 [data-fui-reduced-motion="true"] .fui-recap-card,
@@ -1490,6 +1669,12 @@
   .fui-acc-chevron,
   .fui-feature-card,
   .fui-feature-card::before,
+  .fui-feature-card-title,
+  .fui-feature-card-body,
+  .fui-rail-card,
+  .fui-rail-card-title,
+  .fui-rail-card-body,
+  .fui-item-icon,
   .fui-recap-drawer-head,
   .fui-recap-drawer-panel,
   .fui-recap-card,

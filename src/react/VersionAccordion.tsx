@@ -1,12 +1,14 @@
 import { ICONS } from "../core/icons.js";
 import { countReleaseChanges } from "../core/parser.js";
 import type { ChangelogRelease } from "../core/types.js";
-import { ReleaseBody, SvgIcon } from "./ReleaseBody.js";
+import { ReleaseBody, SvgIcon, type IconResolver } from "./ReleaseBody.js";
 
 export interface VersionAccordionProps {
   releases: readonly ChangelogRelease[];
   openVersions: ReadonlySet<string>;
   currentVersion?: string;
+  icons?: Readonly<Record<string, string>>;
+  resolveIcon?: IconResolver;
   onToggleVersion: (version: string) => void;
   onOpenExternal?: (url: string) => void;
 }
@@ -15,6 +17,8 @@ export function VersionAccordion({
   releases,
   openVersions,
   currentVersion,
+  icons,
+  resolveIcon,
   onToggleVersion,
   onOpenExternal,
 }: VersionAccordionProps) {
@@ -46,7 +50,13 @@ export function VersionAccordion({
             <div id={panelId} className="fui-acc-panel" data-open={String(isOpen)}>
               <div className="fui-acc-inner">
                 <div className="fui-acc-content">
-                  <ReleaseBody release={release} animate={false} onOpenExternal={onOpenExternal} />
+                  <ReleaseBody
+                    release={release}
+                    animate={false}
+                    icons={icons}
+                    resolveIcon={resolveIcon}
+                    onOpenExternal={onOpenExternal}
+                  />
                 </div>
               </div>
             </div>

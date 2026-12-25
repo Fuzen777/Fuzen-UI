@@ -1,10 +1,11 @@
-import { ICONS } from "../core/icons.js";
+import { ICONS, KIND_ICONS, getChangelogIconSvg } from "../core/icons.js";
 import {
   countReleaseChanges,
   filterReleases,
   formatBytes,
   parseInlineSpans,
   shouldRenderFeatureCards,
+  shouldRenderRailCards,
   summarizeKinds,
 } from "../core/parser.js";
 import { attachTooltipHost } from "../core/tooltip.js";
@@ -56,12 +57,69 @@ function appendInline(
   }
 }
 
+type VanillaIconResolver = (name: string) => string | Node | null | undefined;
+
 function createKindPill(kind: ChangeKind, label: string, count: number): HTMLSpanElement {
   const pill = el("span", `fui-kind-pill fui-kind-${kind}`);
-  const dot = el("span", "fui-kind-dot");
-  dot.setAttribute("aria-hidden", "true");
-  pill.append(dot, el("span", undefined, label), el("span", "fui-kind-count", String(count)));
+  pill.append(
+    svgIcon(KIND_ICONS[kind], "fui-kind-icon"),
+    el("span", undefined, label),
+    el("span", "fui-kind-count", String(count)),
+  );
   return pill;
+}
+
+function createKindHeader(
+  kind: ChangeKind,
+  label: string,
+  count: number,
+  divider = true,
+): HTMLDivElement {
+  const row = el(
+    "div",
+    divider ? `fui-group-head fui-kind-${kind}` : `fui-kind-heading fui-kind-${kind}`,
+  );
+  const inner = el("span", "fui-kind-heading-inner");
+  inner.append(
+    svgIcon(KIND_ICONS[kind], "fui-kind-heading-icon"),
+    el("span", "fui-kind-heading-label", label),
+    el("span", "fui-kind-count-pill", String(count)),
+  );
+  row.appendChild(inner);
+  if (divider) {
+    const rule = el("span", "fui-group-rule");
+    rule.setAttribute("aria-hidden", "true");
+    row.appendChild(rule);
+  }
+  return row;
+}
+
+function createItemIcon(
+  iconName: string | undefined,
+  icons?: Readonly<Record<string, string>>,
+  resolveIcon?: VanillaIconResolver,
+): HTMLSpanElement | null {
+  if (!iconName) return null;
+  if (resolveIcon) {
+    const custom = resolveIcon(iconName);
+    if (custom !== undefined && custom !== null) {
+      if (typeof custom === "string") {
+        if (custom.trim().length === 0) return null;
+        const node = svgIcon(custom, "fui-item-icon");
+        node.setAttribute("aria-hidden", "true");
+        return node;
+      }
+      const wrap = el("span", "fui-item-icon");
+      wrap.setAttribute("aria-hidden", "true");
+      wrap.appendChild(custom);
+      return wrap;
+    }
+  }
+  const svg = getChangelogIconSvg(iconName, icons);
+  if (!svg) return null;
+  const node = svgIcon(svg, "fui-item-icon");
+  node.setAttribute("aria-hidden", "true");
+  return node;
 }
 
 function createReleaseBody(
@@ -69,6 +127,8 @@ function createReleaseBody(
   animate: boolean,
   startOrder: number,
   onOpenExternal: (url: string) => void,
+  icons?: Readonly<Record<string, string>>,
+  resolveIcon?: VanillaIconResolver,
 ): HTMLDivElement {
   const container = el("div", "fui-release-body");
   let order = startOrder;
@@ -84,7 +144,7 @@ function createReleaseBody(
     notice.setAttribute("role", "note");
     const span = el("span");
     appendInline(span, release.notice, onOpenExternal);
-    notice.append(svgIcon(ICONS.warning, "fui-notice-icon"), span);
+    notice.append(svgIcon(KIND_ICONS.breaking, "fui-notice-icon"), span);
     markRise(notice);
     container.appendChild(notice);
   }
@@ -111,7 +171,7 @@ function createReleaseBody(
 
       const headLeft = el("span", "fui-recap-drawer-head-left");
       headLeft.append(
-        createKindPill("recap", group.title, group.items.length),
+        createKindHeader("recap", group.title, group.items.length, false),
         el("span", "fui-recap-drawer-caption", "Major release highlights"),
       );
       const toggleLabel = el("span", "fui-recap-drawer-toggle", "Hide ▴");
@@ -127,14 +187,22 @@ function createReleaseBody(
       for (const item of group.items) {
         if (item.label) {
           const card = el("li", "fui-recap-card");
-          const cardHead = el("div", "fui-recap-card-head");
-          const dot = el("span", "fui-recap-dot");
-          dot.setAttribute("aria-hidden", "true");
-          cardHead.append(dot, el("div", "fui-recap-card-title", item.label));
-
-          const cardBody = el("div", "fui-recap-card-body");
-          appendInline(cardBody, item.body, onOpenExternal);
-          card.append(cardHead, cardBody);
+          const iconNode = createItemIcon(item.icon, icons, resolveIcon);
+          if (iconNode) {
+            const titleRow = el("div", "fui-item-title-row");
+            titleRow.append(iconNode, el("div", "fui-recap-card-title", item.label));
+            const cardBody = el("div", "fui-recap-card-body fui-recap-card-body--flush");
+            appendInline(cardBody, item.body, onOpenExternal);
+            card.append(titleRow, cardBody);
+          } else {
+            const cardHead = el("div", "fui-recap-card-head");
+            const dot = el("span", "fui-recap-dot");
+            dot.setAttribute("aria-hidden", "true");
+            cardHead.append(dot, el("div", "fui-recap-card-title", item.label));
+            const cardBody = el("div", "fui-recap-card-body");
+            appendInline(cardBody, item.body, onOpenExternal);
+            card.append(cardHead, cardBody);
+          }
           grid.appendChild(card);
         } else {
           const card = el("li", "fui-recap-card fui-recap-card--unlabeled");
@@ -165,16 +233,46 @@ function createReleaseBody(
     }
 
     const section = el("section", `fui-group fui-kind-${group.kind}`);
-    const head = el("div", "fui-group-head");
-    head.appendChild(createKindPill(group.kind, group.title, group.items.length));
-    section.appendChild(head);
+    section.appendChild(createKindHeader(group.kind, group.title, group.items.length, true));
 
+    const isSingle = group.items.length === 1;
     if (shouldRenderFeatureCards(group)) {
-      const grid = el("div", "fui-feature-grid");
+      const grid = el(
+        "div",
+        isSingle ? "fui-feature-grid fui-feature-grid--single" : "fui-feature-grid",
+      );
       for (const item of group.items) {
         const card = el("div", "fui-feature-card");
-        card.appendChild(el("div", "fui-feature-card-title", item.label ?? ""));
+        const iconNode = createItemIcon(item.icon, icons, resolveIcon);
+        if (iconNode) {
+          const titleRow = el("div", "fui-item-title-row");
+          titleRow.append(iconNode, el("div", "fui-feature-card-title", item.label ?? ""));
+          card.appendChild(titleRow);
+        } else {
+          card.appendChild(el("div", "fui-feature-card-title", item.label ?? ""));
+        }
         const body = el("div", "fui-feature-card-body");
+        appendInline(body, item.body, onOpenExternal);
+        card.appendChild(body);
+        grid.appendChild(card);
+      }
+      section.appendChild(grid);
+    } else if (shouldRenderRailCards(group)) {
+      const grid = el(
+        "div",
+        isSingle ? "fui-rail-grid fui-rail-grid--single" : "fui-rail-grid",
+      );
+      for (const item of group.items) {
+        const card = el("div", "fui-rail-card");
+        const iconNode = createItemIcon(item.icon, icons, resolveIcon);
+        if (iconNode) {
+          const titleRow = el("div", "fui-item-title-row");
+          titleRow.append(iconNode, el("div", "fui-rail-card-title", item.label ?? ""));
+          card.appendChild(titleRow);
+        } else {
+          card.appendChild(el("div", "fui-rail-card-title", item.label ?? ""));
+        }
+        const body = el("div", "fui-rail-card-body");
         appendInline(body, item.body, onOpenExternal);
         card.appendChild(body);
         grid.appendChild(card);
@@ -242,6 +340,10 @@ export interface VanillaWhatsNewOptions extends WhatsNewCallbacks {
   offer?: UpdateOfferState;
   reducedMotion?: boolean;
   manageTooltips?: boolean;
+  /** Optional map of Lucide icon names to SVG strings (for example from `virtual:fuzen-changelog-icons`). */
+  icons?: Readonly<Record<string, string>>;
+  /** Optional custom resolver for per-item icons. */
+  resolveIcon?: VanillaIconResolver;
 }
 
 export interface VanillaWhatsNewHandle {
@@ -321,7 +423,9 @@ export function createWhatsNewModal(initial: VanillaWhatsNewOptions): VanillaWha
       panel.dataset.open = String(isOpen);
       const inner = el("div", "fui-acc-inner");
       const content = el("div", "fui-acc-content");
-      content.appendChild(createReleaseBody(release, false, 0, openExternal));
+      content.appendChild(
+        createReleaseBody(release, false, 0, openExternal, opts.icons, opts.resolveIcon),
+      );
       inner.appendChild(content);
       panel.appendChild(inner);
 
@@ -470,9 +574,7 @@ export function createWhatsNewModal(initial: VanillaWhatsNewOptions): VanillaWha
         chip.type = "button";
         chip.setAttribute("aria-pressed", String(historyFilter === option));
         if (option !== "all") {
-          const dot = el("span", "fui-kind-dot");
-          dot.setAttribute("aria-hidden", "true");
-          chip.appendChild(dot);
+          chip.appendChild(svgIcon(KIND_ICONS[option], "fui-filter-chip-icon"));
         }
         chip.appendChild(el("span", undefined, option === "all" ? "All" : KIND_LABELS[option]));
         chip.addEventListener("click", () => {
@@ -534,7 +636,14 @@ export function createWhatsNewModal(initial: VanillaWhatsNewOptions): VanillaWha
       } else if (singleRelease) {
         const wrap = opts.previousVersion ? el("div", "fui-divider-top") : el("div");
         wrap.appendChild(
-          createReleaseBody(singleRelease, true, opts.previousVersion ? 1 : 0, openExternal),
+          createReleaseBody(
+            singleRelease,
+            true,
+            opts.previousVersion ? 1 : 0,
+            openExternal,
+            opts.icons,
+            opts.resolveIcon,
+          ),
         );
         body.appendChild(wrap);
       }
@@ -653,7 +762,9 @@ export function createWhatsNewModal(initial: VanillaWhatsNewOptions): VanillaWha
 
       if (singleRelease) {
         const wrap = el("div", "fui-divider-top");
-        wrap.appendChild(createReleaseBody(singleRelease, true, 3, openExternal));
+        wrap.appendChild(
+          createReleaseBody(singleRelease, true, 3, openExternal, opts.icons, opts.resolveIcon),
+        );
         body.appendChild(wrap);
       } else if (opts.releases.length > 1) {
         const wrap = el("div", "fui-divider-top");

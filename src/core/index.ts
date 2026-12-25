@@ -1,5 +1,13 @@
 export * from "./types.js";
 export * from "./parser.js";
 export * from "./titleBar.js";
-export { ICONS } from "./icons.js";
+export {
+  ICONS,
+  KIND_ICONS,
+  ITEM_ICONS,
+  ITEM_ICON_NAMES,
+  registerChangelogIcons,
+  clearRegisteredChangelogIcons,
+  getChangelogIconSvg,
+} from "./icons.js";
 export { attachTooltipHost } from "./tooltip.js";

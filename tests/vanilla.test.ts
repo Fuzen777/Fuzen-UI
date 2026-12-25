@@ -11,15 +11,20 @@ const releases = parseChangelog(`
 
 ### Features
 
-- **Format Toolbar** - Filters toolbar actions for Steam and Nexus.
+- **Format Toolbar** - Filters toolbar actions for Steam and Nexus. <!-- icon: sliders-horizontal -->
 
 ### Fixed
 
+- **Rail Fix**: Renders as full-width left-rail when all items are labeled. <!-- icon: wrench -->
+
+### Improved
+
 - **Quote Gap**: Keeps single-line spacing on export.
+- Plain unlabeled improvement bullet.
 `);
 
 describe("Vanilla renderers", () => {
-  it("mounts modal, renders hyphen bullet rows, handles Escape, has zero title=, and cleans up", () => {
+  it("mounts modal with Icon + Divider headers, left-rail cards, fallback rows, inline icons, Escape, and zero title=", () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const onClose = vi.fn();
@@ -35,6 +40,11 @@ describe("Vanilla renderers", () => {
 
     expect(host.querySelector('[role="dialog"]')).not.toBeNull();
     expect(host.querySelectorAll("[title]")).toHaveLength(0);
+    expect(host.querySelectorAll(".fui-kind-heading-icon")).toHaveLength(3);
+    expect(host.querySelectorAll(".fui-group-rule")).toHaveLength(3);
+    expect(host.querySelectorAll(".fui-feature-grid--single .fui-feature-card")).toHaveLength(1);
+    expect(host.querySelectorAll(".fui-rail-grid--single .fui-rail-card")).toHaveLength(1);
+    expect(host.querySelectorAll(".fui-item-icon")).toHaveLength(2);
     const row = host.querySelector(".fui-note-content");
     expect(row?.textContent).toBe("Quote Gap - Keeps single-line spacing on export.");
 
@@ -101,6 +111,9 @@ describe("Vanilla renderers", () => {
 
     const drawerBtn = host.querySelector(".fui-recap-drawer-head") as HTMLButtonElement;
     expect(drawerBtn.getAttribute("aria-expanded")).toBe("true");
+    expect(drawerBtn.querySelector(".fui-group-rule")).toBeNull();
+    expect(drawerBtn.querySelector(".fui-kind-heading-icon")).not.toBeNull();
+    expect(host.querySelectorAll(".fui-filter-chip-icon")).toHaveLength(2);
     expect(host.querySelectorAll(".fui-recap-card")).toHaveLength(2);
     expect(host.querySelectorAll(".fui-recap-card--unlabeled")).toHaveLength(1);
 
