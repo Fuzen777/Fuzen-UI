@@ -23,6 +23,12 @@ export {
   type VanillaColorPickerHandle,
 } from "./colorPicker.js";
 export {
+  createIconPickerPopover,
+  mountIconPickerPopover,
+  type VanillaIconPickerOptions,
+  type VanillaIconPickerHandle,
+} from "./iconPicker.js";
+export {
   createContextMenu,
   openContextMenu,
   type VanillaContextMenuEntry,

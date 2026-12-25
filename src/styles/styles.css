@@ -2901,6 +2901,246 @@
   outline-offset: 2px;
 }
 
+/* Icon Picker Popover */
+.fui-icon-picker {
+  position: fixed;
+  z-index: var(--fui-picker-z);
+  width: 276px;
+  border-radius: 12px;
+  border: 1px solid var(--fui-border);
+  background: var(--fui-surface);
+  color: var(--fui-fg);
+  box-shadow: var(--fui-shadow-float);
+  font-family: var(--fui-font-sans);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  transform-origin: top center;
+  animation: fui-picker-in 140ms var(--fui-ease) forwards;
+}
+
+.fui-icon-picker[data-side="above"] {
+  transform-origin: bottom center;
+  animation-name: fui-picker-in-above;
+}
+
+.fui-icon-picker *,
+.fui-icon-picker *::before,
+.fui-icon-picker *::after {
+  box-sizing: border-box;
+}
+
+.fui-ip-search-wrap {
+  padding: 10px;
+  border-bottom: 1px solid var(--fui-border-soft);
+}
+
+.fui-ip-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.fui-ip-search-icon {
+  position: absolute;
+  left: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fui-fg-muted);
+  pointer-events: none;
+}
+
+.fui-ip-search-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.fui-ip-search-input {
+  width: 100%;
+  height: 32px;
+  padding: 0 30px 0 30px;
+  border-radius: 8px;
+  border: 1px solid var(--fui-border);
+  background: var(--fui-control);
+  color: var(--fui-fg);
+  font-family: var(--fui-font-sans);
+  font-size: 13px;
+  outline: none;
+}
+
+.fui-ip-search-input::placeholder {
+  color: var(--fui-fg-muted);
+}
+
+.fui-ip-search-input:focus {
+  border-color: var(--fui-accent);
+}
+
+.fui-ip-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.fui-ip-search-clear {
+  position: absolute;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fui-fg-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.fui-ip-search-clear svg {
+  width: 13px;
+  height: 13px;
+}
+
+.fui-ip-search-clear:hover {
+  background: var(--fui-control-hover);
+  color: var(--fui-fg);
+}
+
+.fui-ip-search-clear:focus-visible {
+  outline: 2px solid var(--fui-sig-fill);
+  outline-offset: 1px;
+}
+
+.fui-ip-body {
+  max-height: 244px;
+  overflow-y: auto;
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fui-ip-body::-webkit-scrollbar {
+  width: 4px;
+}
+
+.fui-ip-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.fui-ip-body::-webkit-scrollbar-thumb {
+  background: var(--fui-border);
+  border-radius: 9999px;
+}
+
+.fui-ip-body::-webkit-scrollbar-thumb:hover {
+  background: var(--fui-accent);
+}
+
+.fui-ip-group-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--fui-fg-muted);
+  margin: 0 0 6px;
+}
+
+.fui-ip-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--fui-ip-cols, 6), minmax(0, 1fr));
+  gap: 4px;
+}
+
+.fui-ip-cell {
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fui-fg-secondary);
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.fui-ip-cell svg {
+  width: 16px;
+  height: 16px;
+}
+
+.fui-ip-cell:hover {
+  background: var(--fui-control);
+  color: var(--fui-fg);
+}
+
+.fui-ip-cell[aria-pressed="true"] {
+  background: var(--fui-active);
+  border-color: var(--fui-accent);
+  color: var(--fui-fg);
+}
+
+.fui-ip-cell:focus-visible {
+  outline: 2px solid var(--fui-sig-fill);
+  outline-offset: 1px;
+}
+
+.fui-ip-empty {
+  padding: 20px 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--fui-fg-muted);
+}
+
+.fui-ip-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--fui-border-soft);
+}
+
+.fui-ip-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fui-ip-footer-btn {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--fui-border);
+  background: var(--fui-control);
+  color: var(--fui-fg-secondary);
+  font-family: var(--fui-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.fui-ip-footer-btn:hover {
+  background: var(--fui-control-hover);
+  border-color: var(--fui-accent);
+  color: var(--fui-fg);
+}
+
+.fui-ip-footer-btn[aria-pressed="true"] {
+  background: var(--fui-active);
+  border-color: var(--fui-accent);
+  color: var(--fui-fg);
+}
+
+.fui-ip-footer-btn:focus-visible {
+  outline: 2px solid var(--fui-sig-fill);
+  outline-offset: 2px;
+}
+
 @keyframes fui-picker-in {
   from {
     opacity: 0;
@@ -2926,6 +3166,7 @@
 /* Reduced Motion */
 [data-fui-reduced-motion="true"] .fui-modal,
 [data-fui-reduced-motion="true"] .fui-color-picker,
+[data-fui-reduced-motion="true"] .fui-icon-picker,
 [data-fui-reduced-motion="true"] .fui-rise,
 [data-fui-reduced-motion="true"] .fui-acc-panel,
 [data-fui-reduced-motion="true"] .fui-acc-chevron,
@@ -2971,6 +3212,9 @@
 [data-fui-reduced-motion="true"] .fui-cp-field,
 [data-fui-reduced-motion="true"] .fui-cp-preset,
 [data-fui-reduced-motion="true"] .fui-cp-reset-btn,
+[data-fui-reduced-motion="true"] .fui-ip-cell,
+[data-fui-reduced-motion="true"] .fui-ip-footer-btn,
+[data-fui-reduced-motion="true"] .fui-ip-search-clear,
 [data-fui-reduced-motion="true"] .fui-menu,
 [data-fui-reduced-motion="true"] .fui-menu-item {
   transition: none !important;
@@ -2983,6 +3227,7 @@
 @media (prefers-reduced-motion: reduce) {
   .fui-modal,
   .fui-color-picker,
+  .fui-icon-picker,
   .fui-rise,
   .fui-acc-panel,
   .fui-acc-chevron,
@@ -3029,6 +3274,9 @@
   .fui-cp-field,
   .fui-cp-preset,
   .fui-cp-reset-btn,
+  .fui-ip-cell,
+  .fui-ip-footer-btn,
+  .fui-ip-search-clear,
   .fui-menu,
   .fui-menu-item {
     transition: none !important;

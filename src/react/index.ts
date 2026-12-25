@@ -31,6 +31,10 @@ export {
   type PreviewSwatchProps,
 } from "./ColorPickerPopover.js";
 export {
+  IconPickerPopover,
+  type IconPickerPopoverProps,
+} from "./IconPickerPopover.js";
+export {
   ContextMenu,
   ContextMenuProvider,
   useContextMenu,
