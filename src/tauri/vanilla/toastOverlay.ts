@@ -82,6 +82,7 @@ export function mountToastOverlay(
   };
   let paused = false;
   let lastSoundKey = "";
+  let lastReportedHeight: number | null = null;
   const timers = new Map<number, CardTimer>();
 
   const root = el("div", "fui-toast-overlay-root");
@@ -114,14 +115,17 @@ export function mountToastOverlay(
     }
   });
 
+  const reportHeight = () => {
+    if (items.length === 0) return;
+    const height = Math.ceil(root.getBoundingClientRect().height);
+    if (height > 0 && height !== lastReportedHeight) {
+      lastReportedHeight = height;
+      void resizeOverlayWindow(height);
+    }
+  };
+
   const resizeObserver =
-    typeof ResizeObserver !== "undefined"
-      ? new ResizeObserver(() => {
-          if (items.length === 0) return;
-          const height = Math.ceil(root.getBoundingClientRect().height);
-          if (height > 0) void resizeOverlayWindow(height);
-        })
-      : null;
+    typeof ResizeObserver !== "undefined" ? new ResizeObserver(reportHeight) : null;
   resizeObserver?.observe(root);
 
   const syncTimers = (incoming: readonly OverlayNotification[], playSound: boolean) => {
@@ -154,10 +158,10 @@ export function mountToastOverlay(
     render();
     if (items.length === 0) {
       paused = false;
+      lastReportedHeight = null;
       void hideOverlayWindow();
     } else {
-      const height = Math.ceil(root.getBoundingClientRect().height);
-      if (height > 0) void resizeOverlayWindow(height);
+      reportHeight();
     }
   };
 

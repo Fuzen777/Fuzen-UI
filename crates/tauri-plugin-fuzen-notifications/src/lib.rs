@@ -22,56 +22,60 @@ use tauri::{
 };
 
 #[tauri::command]
-fn push_notification<R: Runtime>(app: AppHandle<R>, input: NotificationInput) -> bool {
+async fn push_notification<R: Runtime>(app: AppHandle<R>, input: NotificationInput) -> bool {
     overlay::push(&app, input)
 }
 
 #[tauri::command]
-fn dismiss_notification<R: Runtime>(app: AppHandle<R>, id: u64) -> Vec<OverlayToast> {
+async fn dismiss_notification<R: Runtime>(app: AppHandle<R>, id: u64) -> Vec<OverlayToast> {
     overlay::dismiss(&app, id)
 }
 
 #[tauri::command]
-fn open_notification<R: Runtime>(app: AppHandle<R>, id: u64, target: Option<NotificationTarget>) {
+async fn open_notification<R: Runtime>(
+    app: AppHandle<R>,
+    id: u64,
+    target: Option<NotificationTarget>,
+) {
     overlay::open(&app, id, target);
 }
 
 #[tauri::command]
-fn get_notifications<R: Runtime>(app: AppHandle<R>) -> Vec<OverlayToast> {
+async fn get_notifications<R: Runtime>(app: AppHandle<R>) -> Vec<OverlayToast> {
     app.try_state::<NotificationsState>()
         .map(|state| state.snapshot())
         .unwrap_or_default()
 }
 
 #[tauri::command]
-fn resize_overlay<R: Runtime>(app: AppHandle<R>, height: f64) {
+async fn resize_overlay<R: Runtime>(app: AppHandle<R>, height: f64) {
     overlay::resize(&app, height);
 }
 
 #[tauri::command]
-fn hide_overlay<R: Runtime>(app: AppHandle<R>) {
+async fn hide_overlay<R: Runtime>(app: AppHandle<R>) {
     overlay::hide_if_empty(&app);
 }
 
 #[tauri::command]
-fn get_overlay_config<R: Runtime>(app: AppHandle<R>) -> OverlayConfig {
+async fn get_overlay_config<R: Runtime>(app: AppHandle<R>) -> OverlayConfig {
     app.try_state::<NotificationsState>()
         .map(|state| state.config())
         .unwrap_or_default()
 }
 
 #[tauri::command]
-fn set_overlay_config<R: Runtime>(app: AppHandle<R>, config: OverlayConfig) {
+async fn set_overlay_config<R: Runtime>(app: AppHandle<R>, config: OverlayConfig) {
     overlay::set_config(&app, config);
 }
 
 #[tauri::command]
-fn clear_notifications<R: Runtime>(app: AppHandle<R>) {
+async fn clear_notifications<R: Runtime>(app: AppHandle<R>) {
     overlay::clear_and_destroy(&app);
 }
 
 #[tauri::command]
-fn allows_notifications() -> bool {
+async fn allows_notifications() -> bool {
     overlay::allows_custom_notifications()
 }
 

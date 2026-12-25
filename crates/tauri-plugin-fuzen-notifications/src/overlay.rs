@@ -81,10 +81,25 @@ enum OverlayDisplay {
     Show { height_logical: f64 },
 }
 
+struct SyncBatch {
+    display: OverlayDisplay,
+    corner: Corner,
+    title: String,
+    title_changed: bool,
+    create_if_needed: bool,
+    snapshot: Option<Vec<OverlayToast>>,
+    url: String,
+}
+
 struct OverlayInner {
     stack: ToastStack,
     config: OverlayConfig,
     height_logical: f64,
+    last_applied_title: Option<String>,
+    sync_running: bool,
+    sync_dirty: bool,
+    pending_create: bool,
+    pending_emit: bool,
 }
 
 impl OverlayInner {
@@ -93,6 +108,52 @@ impl OverlayInner {
             stack: ToastStack::default(),
             config,
             height_logical: DEFAULT_HEIGHT_LOGICAL,
+            last_applied_title: None,
+            sync_running: false,
+            sync_dirty: false,
+            pending_create: false,
+            pending_emit: false,
+        }
+    }
+
+    fn queue_sync(&mut self, create_if_needed: bool, emit_snapshot: bool) -> bool {
+        self.pending_create |= create_if_needed;
+        self.pending_emit |= emit_snapshot;
+        if self.sync_running {
+            self.sync_dirty = true;
+            false
+        } else {
+            self.sync_running = true;
+            self.sync_dirty = false;
+            true
+        }
+    }
+
+    fn take_sync_batch(&mut self) -> SyncBatch {
+        let create_if_needed = self.pending_create;
+        let emit_snapshot = self.pending_emit;
+        self.sync_dirty = false;
+        self.pending_create = false;
+        self.pending_emit = false;
+        let title = self.window_title();
+        let title_changed = self.last_applied_title.as_deref() != Some(title.as_str());
+        SyncBatch {
+            display: self.display(),
+            corner: self.config.corner,
+            title,
+            title_changed,
+            create_if_needed,
+            snapshot: emit_snapshot.then(|| self.stack.snapshot()),
+            url: self.config.overlay_url.clone(),
+        }
+    }
+
+    fn finish_sync_iteration(&mut self) -> bool {
+        if self.sync_dirty {
+            true
+        } else {
+            self.sync_running = false;
+            false
         }
     }
 
@@ -148,6 +209,7 @@ impl OverlayInner {
     fn clear(&mut self) {
         self.stack.clear();
         self.height_logical = DEFAULT_HEIGHT_LOGICAL;
+        self.last_applied_title = None;
     }
 
     fn window_title(&self) -> String {
@@ -232,7 +294,7 @@ pub fn push<R: Runtime>(app: &AppHandle<R>, input: NotificationInput) -> bool {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .push(Instant::now(), input);
-    sync_window(app, true, true);
+    schedule_sync_window(app, true, true);
     true
 }
 
@@ -248,20 +310,27 @@ pub fn dismiss<R: Runtime>(app: &AppHandle<R>, id: u64) -> Vec<OverlayToast> {
         .dismiss(id);
     let _ = app.emit_to(OVERLAY_LABEL, CHANGED_EVENT, &toasts);
     if matches!(display, OverlayDisplay::Hide) {
-        sync_window(app, false, false);
+        schedule_sync_window(app, false, false);
     }
     toasts
 }
 
-/// Dismisses a toast card, emits `fuzen-notifications://opened`, and focuses the host main window if present.
+/// Dismisses a toast card, focuses the host main window if present, and emits `fuzen-notifications://opened`.
 pub fn open<R: Runtime>(app: &AppHandle<R>, id: u64, target: Option<NotificationTarget>) {
     let _ = dismiss(app, id);
-    if let Some(main) = app.get_webview_window("main") {
-        let _ = main.unminimize();
-        let _ = main.show();
-        let _ = main.set_focus();
-    }
-    let _ = app.emit(OPENED_EVENT, &target);
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let focus_handle = handle.clone();
+        let _ = run_on_main_and_wait(&handle, move || {
+            if let Some(main) = focus_handle.get_webview_window("main") {
+                let _ = main.unminimize();
+                let _ = main.show();
+                let _ = main.set_focus();
+            }
+        })
+        .await;
+        let _ = handle.emit(OPENED_EVENT, &target);
+    });
 }
 
 /// Updates overlay height from the WebView `ResizeObserver` and repositions cleanly.
@@ -274,12 +343,12 @@ pub fn resize<R: Runtime>(app: &AppHandle<R>, height: f64) {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .resize(height);
-    sync_window(app, false, false);
+    schedule_sync_window(app, false, false);
 }
 
 /// Hides the overlay if the stack is empty.
 pub fn hide_if_empty<R: Runtime>(app: &AppHandle<R>) {
-    sync_window(app, false, false);
+    schedule_sync_window(app, false, false);
 }
 
 /// Updates runtime configuration and broadcasts it to the overlay WebView.
@@ -292,7 +361,7 @@ pub fn set_config<R: Runtime>(app: &AppHandle<R>, next: OverlayConfig) {
         guard.config = next.clone();
     }
     let _ = app.emit_to(OVERLAY_LABEL, CONFIG_CHANGED_EVENT, &next);
-    sync_window(app, false, false);
+    schedule_sync_window(app, false, false);
 }
 
 /// Clears all queued toasts and destroys the overlay window.
@@ -304,8 +373,19 @@ pub fn clear_and_destroy<R: Runtime>(app: &AppHandle<R>) {
             .unwrap_or_else(PoisonError::into_inner)
             .clear();
     }
+    #[cfg(windows)]
+    win::broadcast_layout_changed(None);
     let handle = app.clone();
-    let _ = app.run_on_main_thread(move || {
+    tauri::async_runtime::spawn(async move {
+        let hide_handle = handle.clone();
+        let _ = run_on_main_and_wait(&handle, move || {
+            if let Some(window) = hide_handle.get_webview_window(OVERLAY_LABEL) {
+                hide_overlay_window(&window);
+            }
+        })
+        .await;
+        // `window.destroy()` MUST run off the main thread because `tauri-runtime-wry`
+        // panics if `WindowMessage::Destroy` is handled directly on the main thread.
         if let Some(window) = handle.get_webview_window(OVERLAY_LABEL) {
             let _ = window.destroy();
         }
@@ -314,47 +394,167 @@ pub fn clear_and_destroy<R: Runtime>(app: &AppHandle<R>) {
     });
 }
 
-fn sync_window<R: Runtime>(app: &AppHandle<R>, create_if_needed: bool, emit_snapshot: bool) {
-    let handle = app.clone();
-    let _ = app.run_on_main_thread(move || {
-        let Some(state) = handle.try_state::<NotificationsState>() else {
+struct SyncRunGuard<R: Runtime> {
+    app: AppHandle<R>,
+    completed: bool,
+}
+
+impl<R: Runtime> Drop for SyncRunGuard<R> {
+    fn drop(&mut self) {
+        if !self.completed
+            && let Some(state) = self.app.try_state::<NotificationsState>()
+        {
+            state
+                .inner
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .sync_running = false;
+        }
+    }
+}
+
+async fn run_on_main_and_wait<R: Runtime, F>(app: &AppHandle<R>, task: F) -> bool
+where
+    F: FnOnce() + Send + 'static,
+{
+    let (tx, mut rx) = tauri::async_runtime::channel::<()>(1);
+    if app
+        .run_on_main_thread(move || {
+            task();
+            let _ = tx.try_send(());
+        })
+        .is_err()
+    {
+        return false;
+    }
+    rx.recv().await.is_some()
+}
+
+fn schedule_sync_window<R: Runtime>(
+    app: &AppHandle<R>,
+    create_if_needed: bool,
+    emit_snapshot: bool,
+) {
+    let should_spawn = {
+        let Some(state) = app.try_state::<NotificationsState>() else {
             return;
         };
-        let (display, corner, title, snapshot, url) = {
-            let guard = state.inner.lock().unwrap_or_else(PoisonError::into_inner);
-            (
-                guard.display(),
-                guard.config.corner,
-                guard.window_title(),
-                emit_snapshot.then(|| guard.stack.snapshot()),
-                guard.config.overlay_url.clone(),
-            )
+        state
+            .inner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .queue_sync(create_if_needed, emit_snapshot)
+    };
+    if should_spawn {
+        let handle = app.clone();
+        tauri::async_runtime::spawn(run_sync_loop(handle));
+    }
+}
+
+async fn run_sync_loop<R: Runtime>(handle: AppHandle<R>) {
+    let mut guard = SyncRunGuard {
+        app: handle.clone(),
+        completed: false,
+    };
+    loop {
+        let batch = {
+            let Some(state) = handle.try_state::<NotificationsState>() else {
+                break;
+            };
+            state
+                .inner
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take_sync_batch()
         };
-        match display {
+
+        match batch.display {
             OverlayDisplay::Hide => {
-                if let Some(window) = handle.get_webview_window(OVERLAY_LABEL) {
-                    hide_overlay_window(&window);
+                if handle.get_webview_window(OVERLAY_LABEL).is_some() {
+                    let hide_handle = handle.clone();
+                    let _ = run_on_main_and_wait(&handle, move || {
+                        if let Some(window) = hide_handle.get_webview_window(OVERLAY_LABEL) {
+                            hide_overlay_window(&window);
+                        }
+                    })
+                    .await;
                 }
             }
             OverlayDisplay::Show { height_logical } => {
-                let window = if create_if_needed {
-                    ensure_window(&handle, &url, &title, height_logical)
+                let mut newly_created = false;
+                let existing = handle.get_webview_window(OVERLAY_LABEL);
+                let window_ready = if existing.is_some() {
+                    true
+                } else if batch.create_if_needed {
+                    let build_handle = handle.clone();
+                    let build_url = batch.url.clone();
+                    let build_title = batch.title.clone();
+                    let created = tauri::async_runtime::spawn_blocking(move || {
+                        build_overlay_window(
+                            &build_handle,
+                            &build_url,
+                            &build_title,
+                            height_logical,
+                        )
+                    })
+                    .await
+                    .ok()
+                    .flatten();
+                    newly_created = created.is_some();
+                    newly_created
                 } else {
-                    handle.get_webview_window(OVERLAY_LABEL)
+                    false
                 };
-                if let Some(window) = window {
-                    let _ = window.set_title(&title);
-                    position_and_show(&window, corner, height_logical);
+
+                if window_ready {
+                    let show_handle = handle.clone();
+                    let show_title = batch.title.clone();
+                    let corner = batch.corner;
+                    let title_changed = batch.title_changed;
+                    let applied = run_on_main_and_wait(&handle, move || {
+                        if let Some(window) = show_handle.get_webview_window(OVERLAY_LABEL) {
+                            if newly_created {
+                                #[cfg(windows)]
+                                win::prepare_overlay_hwnd(&window);
+                            } else if title_changed {
+                                let _ = window.set_title(&show_title);
+                            }
+                            position_and_show(&window, corner, height_logical);
+                        }
+                    })
+                    .await;
+                    if applied && let Some(state) = handle.try_state::<NotificationsState>() {
+                        state
+                            .inner
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .last_applied_title = Some(batch.title);
+                    }
                 }
             }
         }
-        if let Some(toasts) = snapshot {
+
+        if let Some(toasts) = batch.snapshot {
             let _ = handle.emit_to(OVERLAY_LABEL, CHANGED_EVENT, &toasts);
         }
-    });
+
+        let keep_going = handle
+            .try_state::<NotificationsState>()
+            .is_some_and(|state| {
+                state
+                    .inner
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .finish_sync_iteration()
+            });
+        if !keep_going {
+            guard.completed = true;
+            break;
+        }
+    }
 }
 
-fn ensure_window<R: Runtime>(
+fn build_overlay_window<R: Runtime>(
     app: &AppHandle<R>,
     overlay_url: &str,
     title: &str,
@@ -364,7 +564,7 @@ fn ensure_window<R: Runtime>(
         return Some(existing);
     }
     let url = WebviewUrl::App(overlay_url.into());
-    let window = WebviewWindowBuilder::new(app, OVERLAY_LABEL, url)
+    WebviewWindowBuilder::new(app, OVERLAY_LABEL, url)
         .title(title)
         .decorations(false)
         .transparent(true)
@@ -379,10 +579,7 @@ fn ensure_window<R: Runtime>(
             height_logical.max(MIN_HEIGHT_LOGICAL),
         )
         .build()
-        .ok()?;
-    #[cfg(windows)]
-    win::prepare_overlay_hwnd(&window);
-    Some(window)
+        .ok()
 }
 
 fn hide_overlay_window<R: Runtime>(window: &WebviewWindow<R>) {
@@ -390,8 +587,9 @@ fn hide_overlay_window<R: Runtime>(window: &WebviewWindow<R>) {
     {
         if let Ok(hwnd) = window.hwnd() {
             let hwnd = windows::Win32::Foundation::HWND(hwnd.0 as _);
-            win::hide_hwnd(hwnd);
-            win::broadcast_layout_changed(Some(hwnd));
+            if win::hide_hwnd(hwnd) {
+                win::broadcast_layout_changed(Some(hwnd));
+            }
         }
     }
     #[cfg(not(windows))]
@@ -639,9 +837,12 @@ mod win {
         }
     }
 
-    pub(super) fn hide_hwnd(hwnd: HWND) {
+    pub(super) fn hide_hwnd(hwnd: HWND) -> bool {
         // SAFETY: clears WS_VISIBLE directly without letting tao overwrite WS_EX_NOACTIVATE.
         unsafe {
+            if !IsWindowVisible(hwnd).as_bool() {
+                return false;
+            }
             let _ = SetWindowPos(
                 hwnd,
                 None,
@@ -652,6 +853,7 @@ mod win {
                 SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
             );
             let _ = ShowWindow(hwnd, SW_HIDE);
+            true
         }
     }
 
@@ -707,6 +909,17 @@ mod win {
                 (STACK_GAP_LOGICAL * scale).round() as i32,
                 &peers,
             );
+            if IsWindowVisible(hwnd).as_bool() {
+                let mut current = RECT::default();
+                if GetWindowRect(hwnd, &mut current).is_ok()
+                    && current.left == x
+                    && current.top == y
+                    && (current.right - current.left) == width
+                    && (current.bottom - current.top) == height
+                {
+                    return;
+                }
+            }
             let _ = SetWindowPos(
                 hwnd,
                 Some(HWND_TOPMOST),
@@ -751,6 +964,46 @@ mod tests {
         assert_eq!(after_dismiss, OverlayDisplay::Hide);
         assert_eq!(inner.height_logical, DEFAULT_HEIGHT_LOGICAL);
         assert_eq!(inner.resize(200.0), OverlayDisplay::Hide);
+    }
+
+    #[test]
+    fn sync_coalesces_batches_tracks_titles_and_resets_on_clear() {
+        let mut inner = OverlayInner::new(OverlayConfig::default());
+        assert!(inner.queue_sync(true, true));
+        assert!(!inner.queue_sync(false, false));
+        assert!(inner.sync_dirty);
+
+        let batch = inner.take_sync_batch();
+        assert!(batch.create_if_needed);
+        assert!(batch.title_changed);
+        assert!(batch.snapshot.is_some());
+        assert_eq!(batch.title, "FUZEN_TOAST_OVERLAY:app:br");
+        assert!(!inner.finish_sync_iteration());
+        assert!(!inner.sync_running);
+
+        inner.last_applied_title = Some(batch.title);
+        assert!(inner.queue_sync(false, false));
+        let unchanged = inner.take_sync_batch();
+        assert!(!unchanged.create_if_needed);
+        assert!(!unchanged.title_changed);
+        assert!(unchanged.snapshot.is_none());
+        assert!(!inner.queue_sync(true, true));
+        assert!(inner.finish_sync_iteration());
+        let follow_up = inner.take_sync_batch();
+        assert!(follow_up.create_if_needed);
+        assert!(follow_up.snapshot.is_some());
+        assert!(!inner.finish_sync_iteration());
+
+        inner.config.corner = Corner::Tl;
+        assert!(inner.queue_sync(false, false));
+        let corner_batch = inner.take_sync_batch();
+        assert!(corner_batch.title_changed);
+        assert_eq!(corner_batch.title, "FUZEN_TOAST_OVERLAY:app:tl");
+        inner.last_applied_title = Some(corner_batch.title);
+        assert!(!inner.finish_sync_iteration());
+
+        inner.clear();
+        assert!(inner.last_applied_title.is_none());
     }
 
     #[cfg(windows)]
@@ -830,7 +1083,8 @@ mod tests {
             .unwrap();
             assert!(IsWindowVisible(hwnd).as_bool());
 
-            win::hide_hwnd(hwnd);
+            assert!(win::hide_hwnd(hwnd));
+            assert!(!win::hide_hwnd(hwnd));
             assert!(!IsWindowVisible(hwnd).as_bool());
             assert_eq!(GetWindowLongPtrW(hwnd, GWL_STYLE) as u32 & WS_VISIBLE.0, 0);
             let required = WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0 | WS_EX_TOPMOST.0;

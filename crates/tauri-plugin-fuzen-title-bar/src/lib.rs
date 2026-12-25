@@ -53,7 +53,7 @@ mod commands {
     ///
     /// It takes a `Webview`, not a `WebviewWindow`, which Tauri refuses to a window with several web views.
     #[tauri::command]
-    pub fn place_maximize_button<R: Runtime>(
+    pub async fn place_maximize_button<R: Runtime>(
         webview: Webview<R>,
         place: ButtonPlace,
     ) -> tauri::Result<()> {
@@ -72,7 +72,7 @@ mod commands {
 
     /// Syncs Windows' native caption border color and dark-mode flag with the title bar's computed appearance.
     #[tauri::command]
-    pub fn set_caption_color<R: Runtime>(
+    pub async fn set_caption_color<R: Runtime>(
         webview: Webview<R>,
         caption: CaptionColor,
     ) -> tauri::Result<()> {

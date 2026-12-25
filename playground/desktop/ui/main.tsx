@@ -5,20 +5,99 @@
   - `height`: the bar's height in pixels
   - `part=toasts`: the transparent coordinated notification overlay window
 */
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { attachTooltipHost, type ThemeChoice } from "../../../src/core/index.js";
-import { ToastOverlay, pushDesktopNotification } from "../../../src/tauri/react/index.js";
+import {
+  ToastOverlay,
+  getOverlayNotifications,
+  pushDesktopNotification,
+} from "../../../src/tauri/react/index.js";
 import { applyTheme, TitleBarDemo } from "../../TitleBarDemo.js";
 import "../../../src/styles/styles.css";
 
 const options = new URLSearchParams(window.location.search);
 const part = options.get("part") ?? "window";
+const smokeMode = options.get("smoke");
+
+async function wait(ms: number) {
+  await new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function runNotificationSmoke() {
+  try {
+    await wait(300);
+    await pushDesktopNotification({
+      tone: "info",
+      title: "Smoke Toast 1",
+      message: "Initial overlay creation and resize.",
+      coalesceKey: "smoke-a",
+      coalescedMessage: "{count} rapid smoke updates.",
+      ttlMs: 600,
+    });
+    await wait(120);
+    await pushDesktopNotification({
+      tone: "warning",
+      title: "Smoke Toast 1",
+      message: "Coalesced update with longer message body to trigger resize.",
+      coalesceKey: "smoke-a",
+      coalescedMessage: "{count} rapid smoke updates.",
+      ttlMs: 600,
+    });
+    await pushDesktopNotification({
+      tone: "error",
+      title: "Smoke Toast 2",
+      message: "Second simultaneous card verifying vertical resize and auto-dismiss.",
+      ttlMs: 600,
+    });
+
+    const deadline = Date.now() + 5000;
+    let emptied = false;
+    while (Date.now() < deadline) {
+      await wait(100);
+      const active = await getOverlayNotifications();
+      if (active.length === 0) {
+        emptied = true;
+        break;
+      }
+    }
+    if (!emptied) {
+      await invoke("smoke_finish", {
+        ok: false,
+        message: "Notifications did not auto-dismiss within 5s",
+      });
+      return;
+    }
+
+    // Re-show one live toast right before clearing/destroying to prove `clear_and_destroy` does not panic.
+    await pushDesktopNotification({
+      tone: "success",
+      title: "Shutdown Toast",
+      message: "Cleared during app exit.",
+      ttlMs: 5000,
+    });
+    await wait(300);
+    await invoke("smoke_finish", {
+      ok: true,
+      message: "push/coalesce/resize/auto-dismiss/clear passed",
+    });
+  } catch (error) {
+    await invoke("smoke_finish", {
+      ok: false,
+      message: String(error),
+    });
+  }
+}
 
 function Page() {
   const [theme, setTheme] = useState<ThemeChoice>("auto");
+  useEffect(() => {
+    if (part === "window" && smokeMode === "notifications" && isTauri()) {
+      void runNotificationSmoke();
+    }
+  }, []);
   const pickTheme = (next: ThemeChoice) => {
     setTheme(next);
     applyTheme(next);

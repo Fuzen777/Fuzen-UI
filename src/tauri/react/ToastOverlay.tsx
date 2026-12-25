@@ -59,10 +59,22 @@ export function ToastOverlay({
   const [tickNow, setTickNow] = useState(() => Date.now());
   const containerRef = useRef<HTMLDivElement | null>(null);
   const lastSoundKeyRef = useRef<string>("");
+  const dismissingIdsRef = useRef<Set<number>>(new Set());
+  const lastReportedHeightRef = useRef<number | null>(null);
+
+  const requestDismiss = useCallback((id: number) => {
+    if (dismissingIdsRef.current.has(id)) return;
+    dismissingIdsRef.current.add(id);
+    void dismissOverlayNotification(id);
+  }, []);
 
   const syncEntries = useCallback(
     (incoming: readonly OverlayNotification[], playSound: boolean) => {
       const now = Date.now();
+      const aliveIds = new Set(incoming.map((item) => item.id));
+      for (const id of [...dismissingIdsRef.current]) {
+        if (!aliveIds.has(id)) dismissingIdsRef.current.delete(id);
+      }
       if (incoming.length === 0) {
         setPaused(false);
         setEntries([]);
@@ -76,6 +88,9 @@ export function ToastOverlay({
           const existing = prevById.get(item.id);
           if (existing && existing.item.revision === item.revision) {
             return { ...existing, item };
+          }
+          if (existing && existing.item.revision !== item.revision) {
+            dismissingIdsRef.current.delete(item.id);
           }
           if (playSound && newest && newest.id === item.id) {
             const soundKey = `${item.id}:${item.revision}`;
@@ -157,15 +172,16 @@ export function ToastOverlay({
           continue;
         }
         if (entry.remainingMs - (now - entry.startedAt) <= 0) {
-          void dismissOverlayNotification(entry.item.id);
+          requestDismiss(entry.item.id);
         }
       }
     }, 80);
     return () => window.clearInterval(handle);
-  }, [paused, entries]);
+  }, [paused, entries, requestDismiss]);
 
   useEffect(() => {
     if (entries.length === 0) {
+      lastReportedHeightRef.current = null;
       void hideOverlayWindow();
       return;
     }
@@ -173,7 +189,10 @@ export function ToastOverlay({
     if (!node) return;
     const measure = () => {
       const height = Math.ceil(node.getBoundingClientRect().height);
-      if (height > 0) void resizeOverlayWindow(height);
+      if (height > 0 && height !== lastReportedHeightRef.current) {
+        lastReportedHeightRef.current = height;
+        void resizeOverlayWindow(height);
+      }
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
@@ -219,9 +238,13 @@ export function ToastOverlay({
           target={entry.item.target}
           showCountdown={config.showCountdown}
           countdownRatio={computeRatio(entry)}
-          onOpen={() => void openOverlayNotification(entry.item.id, entry.item.target)}
-          onContextDismiss={() => void dismissOverlayNotification(entry.item.id)}
-          onDismiss={() => void dismissOverlayNotification(entry.item.id)}
+          onOpen={() => {
+            if (dismissingIdsRef.current.has(entry.item.id)) return;
+            dismissingIdsRef.current.add(entry.item.id);
+            void openOverlayNotification(entry.item.id, entry.item.target);
+          }}
+          onContextDismiss={() => requestDismiss(entry.item.id)}
+          onDismiss={() => requestDismiss(entry.item.id)}
         />
       ))}
     </div>

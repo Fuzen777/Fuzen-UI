@@ -1,6 +1,6 @@
 {
   "name": "@fuzen/ui",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "Shared UI core, token-mapped CSS, React 19 components, vanilla DOM renderers, and a Tauri title bar for Fuzen apps.",
   "type": "module",
   "license": "MIT",

@@ -3,7 +3,10 @@
 
 use tauri::webview::WebviewBuilder;
 use tauri::window::{Color, WindowBuilder};
-use tauri::{App, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    App, AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder,
+};
+use tauri_plugin_fuzen_notifications::FuzenNotificationsExt;
 
 const WIDTH: f64 = 1100.0;
 const HEIGHT: f64 = 680.0;
@@ -12,8 +15,30 @@ const BAR_HEIGHT: f64 = 44.0;
 const TITLE: &str = "Fuzen UI Playground";
 const PAGE: Color = Color(17, 17, 17, 255);
 
+#[tauri::command]
+async fn smoke_finish(app: AppHandle, ok: bool, message: String) {
+    if ok {
+        println!("SMOKE_OK: {message}");
+    } else {
+        eprintln!("SMOKE_FAIL: {message}");
+    }
+    app.fuzen_clear_notifications();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        app.exit(if ok { 0 } else { 2 });
+    });
+}
+
 fn main() {
     let several = std::env::args().any(|argument| argument == "--several-web-views");
+    let smoke_notifications = std::env::args().any(|argument| argument == "--smoke-notifications");
+    if smoke_notifications {
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(15));
+            eprintln!("SMOKE_TIMEOUT: desktop notification smoke test exceeded 15s");
+            std::process::exit(1);
+        });
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_fuzen_title_bar::init())
         .plugin(
@@ -27,6 +52,7 @@ fn main() {
                 })
                 .build(),
         )
+        .invoke_handler(tauri::generate_handler![smoke_finish])
         .setup(move |app| {
             if several {
                 open_several_web_views(app)?;
@@ -43,7 +69,12 @@ fn page(part: &str) -> WebviewUrl {
     let query = std::env::args()
         .find_map(|argument| argument.strip_prefix("--query=").map(str::to_owned))
         .unwrap_or_default();
-    WebviewUrl::App(format!("index.html?part={part}&{query}").into())
+    let smoke = if std::env::args().any(|argument| argument == "--smoke-notifications") {
+        "&smoke=notifications"
+    } else {
+        ""
+    };
+    WebviewUrl::App(format!("index.html?part={part}&{query}{smoke}").into())
 }
 
 fn open_one_web_view(app: &App) -> tauri::Result<()> {
