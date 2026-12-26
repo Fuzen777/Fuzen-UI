@@ -7,16 +7,20 @@ import {
   releasesBetween,
   type ColorPreset,
   type ThemeChoice,
+  type UpdateMode,
   type UpdateOfferPhase,
+  type UpdaterPhase,
+  type UpdaterSnapshot,
   type WhatsNewMode,
 } from "../src/core/index.js";
 import {
   ColorPickerPopover,
   NotificationBell,
   NotificationHistoryDrawer,
+  TitleBarUpdateButton,
   ToastCard,
   ToastProvider,
-  WhatsNewAboutRow,
+  WhatsNewAboutCard,
   WhatsNewFallbackToast,
   WhatsNewModal,
   useToast,
@@ -596,14 +600,10 @@ function Playground() {
         />
       </div>
 
-      <WhatsNewAboutRow
-        appName="Tsundoku"
-        appIcon={TSUN_ICON}
-        version="0.3.0"
-        hasUnseen
+      <UpdaterCardDemo
         autoOpen={autoOpen}
-        onOpenWhatsNew={() => setOpen(true)}
         onToggleAutoOpen={setAutoOpen}
+        onOpenWhatsNew={() => setOpen(true)}
       />
 
       {showToast && (
@@ -662,6 +662,82 @@ function Playground() {
       <div ref={vanillaRef} />
       </div>
     </ToastProvider>
+  );
+}
+
+function UpdaterCardDemo({
+  autoOpen,
+  onToggleAutoOpen,
+  onOpenWhatsNew,
+}: {
+  autoOpen: boolean;
+  onToggleAutoOpen: (next: boolean) => void;
+  onOpenWhatsNew: () => void;
+}) {
+  const [updaterPhase, setUpdaterPhase] = useState<UpdaterPhase>("available");
+  const [updateMode, setUpdateMode] = useState<UpdateMode>("download");
+  const [canSelfUpdate, setCanSelfUpdate] = useState(true);
+  const [lastCheckedAt] = useState(() => new Date(Date.now() - 14 * 60_000).toISOString());
+  const snapshot: UpdaterSnapshot = {
+    phase: updaterPhase,
+    mode: updateMode,
+    copyKind: canSelfUpdate ? "portable" : "other",
+    canSelfUpdate,
+    blockedReason: canSelfUpdate ? null : "Folder C:\\Program Files\\Tsundoku is not writable.",
+    currentVersion: "0.3.0",
+    targetVersion: updaterPhase === "upToDate" ? null : "0.3.1",
+    releaseDate: "2026-12-26",
+    sizeBytes: 18_400_000,
+    downloadedBytes: 7_900_000,
+    sourceLabel: "Signed Portable Zip",
+    lastCheckedAt,
+    errorMessage: updaterPhase === "failed" ? "Couldn't install v0.3.1. Kept v0.3.0." : null,
+    errorDetail: updaterPhase === "failed" ? "Another process held Tsundoku.exe open." : null,
+  };
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+        {(["upToDate", "checking", "available", "downloading", "ready", "failed"] as const).map((p) => (
+          <button
+            key={p}
+            type="button"
+            className={updaterPhase === p ? "fui-btn fui-btn-primary fui-btn-sm" : "fui-btn fui-btn-secondary fui-btn-sm"}
+            onClick={() => setUpdaterPhase(p)}
+          >
+            {p}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="fui-btn fui-btn-ghost fui-btn-sm"
+          onClick={() => setCanSelfUpdate((v) => !v)}
+        >
+          {canSelfUpdate ? "Writable" : "Read-Only"}
+        </button>
+        <TitleBarUpdateButton snapshot={snapshot} onClick={onOpenWhatsNew} />
+      </div>
+      <WhatsNewAboutCard
+        appName="Tsundoku"
+        appIcon={TSUN_ICON}
+        version="0.3.0"
+        hasUnseen
+        autoOpen={autoOpen}
+        onOpenWhatsNew={onOpenWhatsNew}
+        onToggleAutoOpen={onToggleAutoOpen}
+        updater={{
+          snapshot,
+          idleActivityDetail: "no active downloads",
+          onCheckNow: () => setUpdaterPhase("available"),
+          onViewUpdate: onOpenWhatsNew,
+          onDownloadAndInstall: () => setUpdaterPhase("downloading"),
+          onCancelDownload: () => setUpdaterPhase("available"),
+          onRestartToUpdate: () => setUpdaterPhase("upToDate"),
+          onRetry: () => setUpdaterPhase("downloading"),
+          onOpenReleasePage: onOpenWhatsNew,
+          onChangeMode: setUpdateMode,
+        }}
+      />
+    </div>
   );
 }
 

@@ -1,5 +1,14 @@
 export { WhatsNewModal, type WhatsNewModalProps } from "./WhatsNewModal.js";
-export { WhatsNewAboutRow, type WhatsNewAboutRowProps } from "./WhatsNewAboutRow.js";
+export {
+  WhatsNewAboutRow,
+  WhatsNewAboutCard,
+  type AboutUpdaterProps,
+  type WhatsNewAboutRowProps,
+} from "./WhatsNewAboutRow.js";
+export {
+  TitleBarUpdateButton,
+  type TitleBarUpdateButtonProps,
+} from "./TitleBarUpdateButton.js";
 export {
   WhatsNewFallbackToast,
   type WhatsNewFallbackToastProps,

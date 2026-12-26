@@ -1,0 +1,13 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = "Allows Fuzen apps to check, download, configure, and apply signed in-app updates."
+permissions = [
+  "allow-get-state",
+  "allow-set-mode",
+  "allow-check-now",
+  "allow-download-update",
+  "allow-cancel-download",
+  "allow-apply-update",
+  "allow-consume-last-result",
+]

@@ -129,6 +129,13 @@ Unified Style A2 toast stack (12 px radius, single 1 px border, no side stripe, 
 - **In-app (Vanilla)**: Call `createToastHost()` and `createNotificationHistoryDrawer()`.
 - **Desktop overlay (Tauri 2)**: Add `tauri-plugin-fuzen-notifications = { git = "https://github.com/Fuzen777/Fuzen-Kit", tag = "vX.Y.Z" }`, grant `"fuzen-notifications:default"` in capabilities for both the main window and `"fuzen-toast-overlay"`, and render `<ToastOverlay />` (or `mountToastOverlay`) inside the overlay route (`index.html?window=fuzen-toasts`). Simultaneous overlays from different Fuzen apps stack with an 8 px gap using `Local\FuzenToastOverlayLayout` and `FUZEN_TOAST_OVERLAY:<app-id>:<corner>` discovery — zero background daemon required.
 
+## Updater
+
+Shared signed dual-target updater (`windows-x86_64` per-user NSIS + `windows-x86_64-portable` ZIP in one `latest.json`) with a 4-level segmented control (`Manual | Notify | Download | Auto`).
+
+- **Tauri 2 plugin**: Add `tauri-plugin-fuzen-updater = { git = "https://github.com/Fuzen777/Fuzen-Kit", tag = "vX.Y.Z" }`, call `handle_startup_args()` before the single-instance lock, register `tauri_plugin_fuzen_updater::Builder::new().build()`, and grant `"fuzen-updater:default"` in capabilities.
+- **React / Vanilla UI**: Pass `updater` to `WhatsNewAboutCard` / `createWhatsNewAboutCard` (Option A Unified About & Updates Card) and mount the opt-in `TitleBarUpdateButton` / `createTitleBarUpdateButton` (Option B icon + dot) wired via `useFuzenUpdater` or `createUpdaterController`.
+
 ## Customization
 
 Override any `--fui-*` token in your app stylesheet to plug in your app's signature color and theme tokens:

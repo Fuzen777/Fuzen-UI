@@ -8,6 +8,17 @@ import {
   shouldRenderRailCards,
   summarizeKinds,
 } from "../core/parser.js";
+import {
+  COPY_KIND_LABELS,
+  UPDATE_MODE_LABELS,
+  UPDATE_MODE_ORDER,
+  describeUpdateMode,
+  effectiveUpdateMode,
+  formatRelativeCheckTime,
+  getDownloadPercent,
+  type UpdateMode,
+  type UpdaterSnapshot,
+} from "../core/updater.js";
 import { attachTooltipHost } from "../core/tooltip.js";
 import {
   KIND_LABELS,
@@ -892,6 +903,19 @@ export function mountWhatsNewModal(
   return handle;
 }
 
+export interface VanillaAboutUpdaterOptions {
+  snapshot: UpdaterSnapshot;
+  idleActivityDetail?: string;
+  onCheckNow: () => void;
+  onViewUpdate: () => void;
+  onDownloadAndInstall: () => void;
+  onCancelDownload: () => void;
+  onRestartToUpdate: () => void;
+  onRetry: () => void;
+  onOpenReleasePage?: () => void;
+  onChangeMode: (mode: UpdateMode) => void;
+}
+
 export interface VanillaAboutRowOptions {
   appName: string;
   appIcon?: string | Node;
@@ -900,6 +924,154 @@ export interface VanillaAboutRowOptions {
   autoOpen: boolean;
   onOpenWhatsNew: () => void;
   onToggleAutoOpen: (nextValue: boolean) => void;
+  updater?: VanillaAboutUpdaterOptions;
+}
+
+function createVanillaUpdateBanner(
+  updater: VanillaAboutUpdaterOptions,
+  appName: string,
+): HTMLDivElement {
+  const { snapshot } = updater;
+  const target = snapshot.targetVersion ? `v${snapshot.targetVersion.replace(/^v/i, "")}` : "";
+  const effective = effectiveUpdateMode(snapshot.mode, snapshot.canSelfUpdate);
+
+  if (!snapshot.canSelfUpdate) {
+    const banner = el("div", "fui-update-banner fui-update-banner--readonly");
+    banner.setAttribute("role", "status");
+    const copy = el("div", "fui-update-banner-copy");
+    copy.appendChild(el("div", "fui-update-banner-title", "Self-update is unavailable for this copy."));
+    if (snapshot.blockedReason) {
+      copy.appendChild(el("div", "fui-update-banner-detail", snapshot.blockedReason));
+    }
+    banner.append(svgIcon(ICONS.warning, "fui-update-banner-icon"), copy);
+    if (snapshot.phase === "available" && updater.onOpenReleasePage) {
+      const releaseBtn = el("button", "fui-btn fui-btn-secondary fui-btn-sm", "Release Page");
+      releaseBtn.type = "button";
+      releaseBtn.setAttribute("data-tooltip", "Opens the GitHub release page");
+      releaseBtn.addEventListener("click", () => updater.onOpenReleasePage?.());
+      banner.appendChild(releaseBtn);
+    }
+    return banner;
+  }
+
+  if (snapshot.phase === "checking") {
+    const banner = el("div", "fui-update-banner fui-update-banner--quiet");
+    banner.setAttribute("role", "status");
+    banner.append(
+      svgIcon(ICONS.loader, "fui-update-banner-icon fui-spin"),
+      el("span", "fui-update-banner-detail", "Checking GitHub Releases…"),
+    );
+    return banner;
+  }
+
+  if (snapshot.phase === "upToDate") {
+    const banner = el("div", "fui-update-banner fui-update-banner--quiet");
+    banner.setAttribute("role", "status");
+    banner.append(
+      svgIcon(ICONS.check, "fui-update-banner-icon fui-update-banner-icon--ok"),
+      el(
+        "span",
+        "fui-update-banner-detail fui-tabular",
+        `${appName} v${snapshot.currentVersion.replace(/^v/i, "")} is up to date.`,
+      ),
+    );
+    const relTime = formatRelativeCheckTime(snapshot.lastCheckedAt);
+    if (relTime) banner.appendChild(el("span", "fui-update-banner-meta fui-tabular", `Checked ${relTime}`));
+    return banner;
+  }
+
+  if (snapshot.phase === "available") {
+    const banner = el("div", "fui-update-banner fui-update-banner--available");
+    banner.setAttribute("role", "status");
+    const copy = el("div", "fui-update-banner-copy");
+    copy.appendChild(el("div", "fui-update-banner-title fui-tabular", `${appName} ${target} is available`));
+    const metaParts: string[] = [];
+    if (snapshot.sizeBytes && snapshot.sizeBytes > 0) metaParts.push(formatBytes(snapshot.sizeBytes));
+    if (snapshot.sourceLabel) metaParts.push(snapshot.sourceLabel);
+    if (metaParts.length > 0) {
+      copy.appendChild(el("div", "fui-update-banner-detail fui-tabular", metaParts.join(" · ")));
+    }
+    const actions = el("div", "fui-update-banner-actions");
+    const viewBtn = el("button", "fui-btn fui-btn-secondary fui-btn-sm", "View Update");
+    viewBtn.type = "button";
+    viewBtn.setAttribute("data-tooltip", "Open release notes before updating");
+    viewBtn.addEventListener("click", () => updater.onViewUpdate());
+    const dlBtn = el("button", "fui-btn fui-btn-primary fui-btn-sm", "Download & Install");
+    dlBtn.type = "button";
+    dlBtn.addEventListener("click", () => updater.onDownloadAndInstall());
+    actions.append(viewBtn, dlBtn);
+    banner.append(svgIcon(ICONS.arrowUpCircle, "fui-update-banner-icon"), copy, actions);
+    return banner;
+  }
+
+  if (snapshot.phase === "downloading" || snapshot.phase === "applying") {
+    const banner = el("div", "fui-update-banner fui-update-banner--downloading");
+    banner.setAttribute("role", "status");
+    const pct =
+      snapshot.phase === "applying"
+        ? null
+        : getDownloadPercent(snapshot.downloadedBytes, snapshot.sizeBytes);
+    const metaText =
+      snapshot.phase === "applying"
+        ? `Applying ${target}…`
+        : snapshot.sizeBytes && snapshot.sizeBytes > 0
+          ? `${formatBytes(snapshot.downloadedBytes)} / ${formatBytes(snapshot.sizeBytes)} (${pct ?? 0}%)`
+          : formatBytes(snapshot.downloadedBytes);
+    const head = el("div", "fui-update-banner-progress-head");
+    const title = el("span", "fui-update-banner-title fui-tabular");
+    title.append(
+      svgIcon(ICONS.loader, "fui-spin"),
+      el("span", undefined, snapshot.phase === "applying" ? `Applying ${target}…` : `Downloading ${target}…`),
+    );
+    const actions = el("div", "fui-update-banner-actions");
+    actions.appendChild(el("span", "fui-update-banner-detail fui-tabular", metaText));
+    if (snapshot.phase === "downloading") {
+      const cancelBtn = el("button", "fui-btn fui-btn-ghost fui-btn-sm", "Cancel");
+      cancelBtn.type = "button";
+      cancelBtn.addEventListener("click", () => updater.onCancelDownload());
+      actions.appendChild(cancelBtn);
+    }
+    head.append(title, actions);
+    const track = el("div", "fui-progress-track");
+    const fill = el("div", pct === null ? "fui-progress-fill fui-progress-fill--indeterminate" : "fui-progress-fill");
+    if (pct !== null) fill.style.width = `${pct}%`;
+    track.appendChild(fill);
+    banner.append(head, track);
+    return banner;
+  }
+
+  if (snapshot.phase === "ready") {
+    const banner = el("div", "fui-update-banner fui-update-banner--ready");
+    banner.setAttribute("role", "status");
+    const copy = el("div", "fui-update-banner-copy");
+    copy.appendChild(el("div", "fui-update-banner-title fui-tabular", `${target} verified and ready`));
+    const suffix = effective === "auto" ? ", or quietly after 5 min unfocused." : ".";
+    copy.appendChild(el("div", "fui-update-banner-detail", `Will install on next launch${suffix}`));
+    const restartBtn = el("button", "fui-btn fui-btn-primary fui-btn-sm", "Restart to Update");
+    restartBtn.type = "button";
+    restartBtn.addEventListener("click", () => updater.onRestartToUpdate());
+    banner.append(svgIcon(ICONS.check, "fui-update-banner-icon"), copy, restartBtn);
+    return banner;
+  }
+
+  const banner = el("div", "fui-update-banner fui-update-banner--failed");
+  banner.setAttribute("role", "alert");
+  const copy = el("div", "fui-update-banner-copy");
+  copy.appendChild(
+    el(
+      "div",
+      "fui-update-banner-title",
+      snapshot.errorMessage ?? `Couldn't install ${target}. Kept v${snapshot.currentVersion}.`,
+    ),
+  );
+  if (snapshot.errorDetail) {
+    copy.appendChild(el("div", "fui-update-banner-detail fui-mono", snapshot.errorDetail));
+  }
+  const retryBtn = el("button", "fui-btn fui-btn-secondary fui-btn-sm", "Retry");
+  retryBtn.type = "button";
+  retryBtn.addEventListener("click", () => updater.onRetry());
+  banner.append(svgIcon(ICONS.warning, "fui-update-banner-icon"), copy, retryBtn);
+  return banner;
 }
 
 export function createWhatsNewAboutRow(opts: VanillaAboutRowOptions): HTMLDivElement {
@@ -914,11 +1086,18 @@ export function createWhatsNewAboutRow(opts: VanillaAboutRowOptions): HTMLDivEle
   }
 
   const info = el("div", "fui-about-info");
-  info.append(
-    el("div", "fui-about-name", opts.appName),
-    el("div", "fui-about-version", `Version ${opts.version}`),
-  );
+  const nameRow = el("div", "fui-about-name-row");
+  nameRow.appendChild(el("span", "fui-about-name", opts.appName));
+  if (opts.updater) {
+    const badgeTone = !opts.updater.snapshot.canSelfUpdate ? "readonly" : opts.updater.snapshot.copyKind;
+    const badgeLabel = !opts.updater.snapshot.canSelfUpdate
+      ? "Read-Only"
+      : COPY_KIND_LABELS[opts.updater.snapshot.copyKind];
+    nameRow.appendChild(el("span", `fui-about-badge fui-about-badge--${badgeTone}`, badgeLabel));
+  }
+  info.append(nameRow, el("div", "fui-about-version", `Version ${opts.version}`));
 
+  const headerActions = el("div", "fui-about-header-actions");
   const btnWrap = el("span", "fui-btn-wrap");
   const btn = el("button", "fui-btn fui-btn-secondary fui-btn-sm");
   btn.type = "button";
@@ -931,8 +1110,29 @@ export function createWhatsNewAboutRow(opts: VanillaAboutRowOptions): HTMLDivEle
     dot.setAttribute("aria-label", "Unseen updates");
     btnWrap.appendChild(dot);
   }
+  headerActions.appendChild(btnWrap);
 
-  top.append(info, btnWrap);
+  if (opts.updater) {
+    const isChecking = opts.updater.snapshot.phase === "checking";
+    const isBusy =
+      opts.updater.snapshot.phase === "downloading" || opts.updater.snapshot.phase === "applying";
+    const checkBtn = el("button", "fui-btn fui-btn-secondary fui-btn-sm");
+    checkBtn.type = "button";
+    checkBtn.disabled = isChecking || isBusy;
+    checkBtn.append(
+      svgIcon(isChecking ? ICONS.loader : ICONS.refreshCw, isChecking ? "fui-spin" : undefined),
+      el("span", undefined, isChecking ? "Checking…" : "Check Now"),
+    );
+    checkBtn.addEventListener("click", () => opts.updater?.onCheckNow());
+    headerActions.appendChild(checkBtn);
+  }
+
+  top.append(info, headerActions);
+  card.appendChild(top);
+
+  if (opts.updater) {
+    card.appendChild(createVanillaUpdateBanner(opts.updater, opts.appName));
+  }
 
   const toggleRow = el("div", "fui-about-toggle-row");
   const textWrap = el("div");
@@ -941,7 +1141,9 @@ export function createWhatsNewAboutRow(opts: VanillaAboutRowOptions): HTMLDivEle
     el(
       "div",
       "fui-about-toggle-desc",
-      "When off, shows a quiet toast instead of opening the modal.",
+      opts.updater
+        ? "When off, shows a quiet toast instead. Background updates wait until you return to the window."
+        : "When off, shows a quiet toast instead of opening the modal.",
     ),
   );
 
@@ -959,9 +1161,44 @@ export function createWhatsNewAboutRow(opts: VanillaAboutRowOptions): HTMLDivEle
   });
 
   toggleRow.append(textWrap, sw);
-  card.append(top, toggleRow);
+  card.appendChild(toggleRow);
+
+  if (opts.updater) {
+    const updater = opts.updater;
+    const activeMode = effectiveUpdateMode(updater.snapshot.mode, updater.snapshot.canSelfUpdate);
+    const segRow = el("div", "fui-about-seg-row");
+    segRow.appendChild(el("div", "fui-about-toggle-title", "Automatic Updates"));
+    const group = el("div", "fui-seg");
+    group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-label", "Automatic Updates");
+    for (const modeOption of UPDATE_MODE_ORDER) {
+      const disabled =
+        !updater.snapshot.canSelfUpdate &&
+        (modeOption === "download" || modeOption === "auto");
+      const cell = el("span", "fui-seg-cell");
+      if (disabled) {
+        cell.setAttribute("data-tooltip", "Unavailable because this copy's folder is not writable.");
+      }
+      const radio = el("button", "fui-seg-btn", UPDATE_MODE_LABELS[modeOption]);
+      radio.type = "button";
+      radio.setAttribute("role", "radio");
+      radio.setAttribute("aria-checked", String(activeMode === modeOption));
+      radio.disabled = disabled;
+      radio.addEventListener("click", () => updater.onChangeMode(modeOption));
+      cell.appendChild(radio);
+      group.appendChild(cell);
+    }
+    segRow.append(
+      group,
+      el("div", "fui-about-toggle-desc", describeUpdateMode(activeMode, updater.idleActivityDetail)),
+    );
+    card.appendChild(segRow);
+  }
+
   return card;
 }
+
+export const createWhatsNewAboutCard = createWhatsNewAboutRow;
 
 export interface VanillaFallbackToastOptions {
   currentVersion: string;

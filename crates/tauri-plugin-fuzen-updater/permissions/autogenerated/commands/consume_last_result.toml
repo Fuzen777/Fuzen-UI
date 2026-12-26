@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-consume-last-result"
+description = "Enables the consume_last_result command without any pre-configured scope."
+commands.allow = ["consume_last_result"]
+
+[[permission]]
+identifier = "deny-consume-last-result"
+description = "Denies the consume_last_result command without any pre-configured scope."
+commands.deny = ["consume_last_result"]

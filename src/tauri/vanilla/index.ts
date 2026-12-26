@@ -30,4 +30,21 @@ export {
   type OverlayNotification,
   type OverlayNotificationInput,
 } from "../notificationsHost.js";
+export {
+  createUpdaterController,
+  type UpdaterControllerHandle,
+  type UpdaterControllerOptions,
+} from "./updater.js";
+export {
+  applyUpdate,
+  cancelUpdateDownload,
+  checkForUpdates,
+  consumeUpdateResult,
+  downloadUpdate,
+  getUpdaterState,
+  setUpdateMode,
+  watchUpdateReady,
+  watchUpdateResult,
+  watchUpdaterState,
+} from "../updaterHost.js";
 export type { ThemeButtonLabels, ThemeChoice, WindowControlLabels } from "../../core/titleBar.js";

@@ -15,3 +15,4 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["unstable"] }
 tauri-plugin-fuzen-title-bar = { path = "../../crates/tauri-plugin-fuzen-title-bar" }
 tauri-plugin-fuzen-notifications = { path = "../../crates/tauri-plugin-fuzen-notifications" }
+tauri-plugin-fuzen-updater = { path = "../../crates/tauri-plugin-fuzen-updater" }

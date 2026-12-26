@@ -19,4 +19,21 @@ export {
   type OverlayNotification,
   type OverlayNotificationInput,
 } from "../notificationsHost.js";
+export {
+  useFuzenUpdater,
+  type FuzenUpdaterController,
+  type UseFuzenUpdaterOptions,
+} from "./useFuzenUpdater.js";
+export {
+  applyUpdate,
+  cancelUpdateDownload,
+  checkForUpdates,
+  consumeUpdateResult,
+  downloadUpdate,
+  getUpdaterState,
+  setUpdateMode,
+  watchUpdateReady,
+  watchUpdateResult,
+  watchUpdaterState,
+} from "../updaterHost.js";
 export type { ThemeButtonLabels, ThemeChoice, WindowControlLabels } from "../../core/titleBar.js";

@@ -2,12 +2,19 @@ export {
   createWhatsNewModal,
   mountWhatsNewModal,
   createWhatsNewAboutRow,
+  createWhatsNewAboutCard,
   createWhatsNewFallbackToast,
   type VanillaWhatsNewOptions,
   type VanillaWhatsNewHandle,
   type VanillaAboutRowOptions,
+  type VanillaAboutUpdaterOptions,
   type VanillaFallbackToastOptions,
 } from "./whatsNew.js";
+export {
+  createTitleBarUpdateButton,
+  type VanillaTitleBarUpdateOptions,
+  type VanillaTitleBarUpdateHandle,
+} from "./updater.js";
 export {
   createToastHost,
   createNotificationHistoryDrawer,

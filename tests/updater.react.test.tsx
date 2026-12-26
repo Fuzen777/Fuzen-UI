@@ -1,0 +1,159 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { UpdaterSnapshot } from "../src/core/updater.js";
+import { TitleBarUpdateButton, WhatsNewAboutCard, WhatsNewAboutRow } from "../src/react/index.js";
+
+function makeSnapshot(overrides: Partial<UpdaterSnapshot> = {}): UpdaterSnapshot {
+  return {
+    phase: "available",
+    mode: "download",
+    copyKind: "installed",
+    canSelfUpdate: true,
+    blockedReason: null,
+    currentVersion: "0.3.0",
+    targetVersion: "0.4.0",
+    releaseDate: "2026-12-26",
+    notes: "### Features\n\n- **Auto** - Quiet updates.",
+    sizeBytes: 10_000_000,
+    downloadedBytes: 4_300_000,
+    sourceLabel: "Signed Installer",
+    lastCheckedAt: "2026-12-26T00:00:00Z",
+    errorMessage: null,
+    errorDetail: null,
+    lastResult: null,
+    ...overrides,
+  };
+}
+
+describe("WhatsNewAboutRow / WhatsNewAboutCard", () => {
+  it("stays backward-compatible when updater prop is omitted", () => {
+    render(
+      <WhatsNewAboutRow
+        appName="Tsundoku"
+        version="0.3.0"
+        autoOpen
+        onOpenWhatsNew={() => {}}
+        onToggleAutoOpen={() => {}}
+      />,
+    );
+    expect(screen.getByText("Version 0.3.0")).toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Automatic Updates" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Check Now" })).not.toBeInTheDocument();
+  });
+
+  it("renders Unified Card with segmented control, copy badge, and phase actions", () => {
+    const onChangeMode = vi.fn();
+    const onCheckNow = vi.fn();
+    const onDownloadAndInstall = vi.fn();
+    const onViewUpdate = vi.fn();
+
+    render(
+      <WhatsNewAboutCard
+        appName="Tsundoku"
+        version="0.3.0"
+        autoOpen
+        onOpenWhatsNew={() => {}}
+        onToggleAutoOpen={() => {}}
+        updater={{
+          snapshot: makeSnapshot({ copyKind: "portable", sourceLabel: "Signed Portable Zip" }),
+          idleActivityDetail: "no active downloads",
+          onCheckNow,
+          onViewUpdate,
+          onDownloadAndInstall,
+          onCancelDownload: () => {},
+          onRestartToUpdate: () => {},
+          onRetry: () => {},
+          onChangeMode,
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Portable")).toBeInTheDocument();
+    expect(screen.getByText("Tsundoku v0.4.0 is available")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Download" })).toHaveAttribute("aria-checked", "true");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Auto" }));
+    expect(onChangeMode).toHaveBeenCalledWith("auto");
+
+    fireEvent.click(screen.getByRole("button", { name: "Check Now" }));
+    expect(onCheckNow).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole("button", { name: "View Update" }));
+    expect(onViewUpdate).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole("button", { name: "Download & Install" }));
+    expect(onDownloadAndInstall).toHaveBeenCalledOnce();
+  });
+
+  it("disables Download and Auto and clamps selection on read-only copies", () => {
+    render(
+      <WhatsNewAboutCard
+        appName="Hodoku"
+        version="0.1.21"
+        autoOpen={false}
+        onOpenWhatsNew={() => {}}
+        onToggleAutoOpen={() => {}}
+        updater={{
+          snapshot: makeSnapshot({
+            canSelfUpdate: false,
+            mode: "auto",
+            blockedReason: "Folder C:\\Program Files\\Hodoku is not writable.",
+          }),
+          onCheckNow: () => {},
+          onViewUpdate: () => {},
+          onDownloadAndInstall: () => {},
+          onCancelDownload: () => {},
+          onRestartToUpdate: () => {},
+          onRetry: () => {},
+          onOpenReleasePage: () => {},
+          onChangeMode: () => {},
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Read-Only")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Manual" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: "Notify" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: "Download" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Auto" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Release Page" })).toBeInTheDocument();
+  });
+});
+
+describe("TitleBarUpdateButton (Option B)", () => {
+  it("hides on upToDate and checking, and renders icon+dot, %, Restart, and failed states", () => {
+    const onClick = vi.fn();
+    const { rerender, container } = render(
+      <TitleBarUpdateButton snapshot={makeSnapshot({ phase: "upToDate" })} onClick={onClick} />,
+    );
+    expect(container.firstChild).toBeNull();
+
+    rerender(
+      <TitleBarUpdateButton snapshot={makeSnapshot({ phase: "checking" })} onClick={onClick} />,
+    );
+    expect(container.firstChild).toBeNull();
+
+    rerender(
+      <TitleBarUpdateButton snapshot={makeSnapshot({ phase: "available" })} onClick={onClick} />,
+    );
+    expect(screen.getByRole("button", { name: /v0\.4\.0 available/i })).toBeInTheDocument();
+    expect(container.querySelector(".fui-titlebar-update-dot")).not.toBeNull();
+
+    rerender(
+      <TitleBarUpdateButton snapshot={makeSnapshot({ phase: "downloading" })} onClick={onClick} />,
+    );
+    expect(screen.getByText("43%")).toBeInTheDocument();
+
+    rerender(
+      <TitleBarUpdateButton snapshot={makeSnapshot({ phase: "ready" })} onClick={onClick} />,
+    );
+    const restartBtn = screen.getByRole("button", { name: "Restart" });
+    fireEvent.click(restartBtn);
+    expect(onClick).toHaveBeenCalledOnce();
+
+    rerender(
+      <TitleBarUpdateButton snapshot={makeSnapshot({ phase: "failed" })} onClick={onClick} />,
+    );
+    expect(screen.getByRole("button", { name: "Update failed" })).toBeInTheDocument();
+  });
+});

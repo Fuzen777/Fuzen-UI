@@ -39,8 +39,10 @@ fn main() {
             std::process::exit(1);
         });
     }
+    tauri_plugin_fuzen_updater::handle_startup_args();
     tauri::Builder::default()
         .plugin(tauri_plugin_fuzen_title_bar::init())
+        .plugin(tauri_plugin_fuzen_updater::Builder::new().build())
         .plugin(
             tauri_plugin_fuzen_notifications::Builder::new()
                 .overlay_url("index.html?part=toasts")
