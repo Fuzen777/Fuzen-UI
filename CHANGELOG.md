@@ -2,6 +2,13 @@
 
 All notable changes to `@fuzen/ui` follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.9.2 · 2026-12-26
+
+### Improved
+
+- **Compact Data Location Switcher** - `DataLocationRow` and `createDataLocationRow` now swap the toggle directly to Cancel / Restart & Move inline with zero extra height, display the active and target paths cleanly, and support an optional **Open Folder** button.
+- **Inline About Header Status** - `WhatsNewAboutCard` and `createWhatsNewAboutCard` now show the version pill beside the app name and display quiet update statuses directly underneath instead of in a separate banner row.
+
 ## 0.9.0 · 2026-12-26
 
 ### Features
