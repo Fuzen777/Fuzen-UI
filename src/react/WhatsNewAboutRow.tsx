@@ -7,6 +7,7 @@ import {
   UPDATE_MODE_ORDER,
   describeUpdateMode,
   effectiveUpdateMode,
+  formatIdleDuration,
   formatRelativeCheckTime,
   getDownloadPercent,
   type UpdateMode,
@@ -170,7 +171,10 @@ function renderUpdateBanner(updater: AboutUpdaterProps, appName: string) {
   }
 
   if (snapshot.phase === "ready") {
-    const suffix = effective === "auto" ? ", or quietly after 5 min unfocused." : ".";
+    const suffix =
+      effective === "auto"
+        ? `, or quietly after ${formatIdleDuration(snapshot.idleTimeoutSecs)} unfocused.`
+        : ".";
     return (
       <div className="fui-update-banner fui-update-banner--ready" role="status">
         <SvgIcon svg={ICONS.check} className="fui-update-banner-icon" />
@@ -346,7 +350,11 @@ export function WhatsNewAboutRow({
             })}
           </div>
           <div className="fui-about-toggle-desc">
-            {describeUpdateMode(activeMode, updater.idleActivityDetail)}
+            {describeUpdateMode(
+              activeMode,
+              updater.idleActivityDetail,
+              updater.snapshot.idleTimeoutSecs,
+            )}
           </div>
         </div>
       )}

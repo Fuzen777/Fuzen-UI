@@ -150,6 +150,7 @@ pub struct UpdaterSnapshot {
     pub error_detail: Option<String>,
     pub last_result: Option<UpdaterApplyResult>,
     pub should_defer_whats_new: bool,
+    pub idle_timeout_secs: u64,
 }
 
 impl UpdaterSnapshot {
@@ -178,6 +179,7 @@ impl UpdaterSnapshot {
             error_detail: None,
             last_result: None,
             should_defer_whats_new: false,
+            idle_timeout_secs: 30,
         }
     }
 }

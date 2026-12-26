@@ -118,6 +118,42 @@ describe("WhatsNewAboutRow / WhatsNewAboutCard", () => {
     expect(screen.getByRole("radio", { name: "Auto" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Release Page" })).toBeInTheDocument();
   });
+
+  it("renders dynamic idleTimeoutSecs copy in ready banner and Auto mode description", () => {
+    render(
+      <WhatsNewAboutCard
+        appName="Kagen"
+        version="0.1.0"
+        autoOpen
+        onOpenWhatsNew={() => {}}
+        onToggleAutoOpen={() => {}}
+        updater={{
+          snapshot: makeSnapshot({
+            phase: "ready",
+            mode: "auto",
+            idleTimeoutSecs: 45,
+          }),
+          idleActivityDetail: "Google Drive sync",
+          onCheckNow: () => {},
+          onViewUpdate: () => {},
+          onDownloadAndInstall: () => {},
+          onCancelDownload: () => {},
+          onRestartToUpdate: () => {},
+          onRetry: () => {},
+          onChangeMode: () => {},
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText("Will install on next launch, or quietly after 45s unfocused."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Downloads in the background and restarts quietly after 45s unfocused once Google Drive sync is idle (never steals focus).",
+      ),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("TitleBarUpdateButton (Option B)", () => {

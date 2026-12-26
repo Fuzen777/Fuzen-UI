@@ -44,7 +44,10 @@ export interface UpdaterSnapshot {
   errorDetail?: string | null;
   lastResult?: UpdaterApplyResult | null;
   shouldDeferWhatsNew?: boolean;
+  idleTimeoutSecs?: number;
 }
+
+export const DEFAULT_IDLE_TIMEOUT_SECS = 30;
 
 export const UPDATE_MODE_ORDER: readonly UpdateMode[] = [
   "manual",
@@ -74,8 +77,23 @@ export function effectiveUpdateMode(mode: UpdateMode, canSelfUpdate: boolean): U
   return mode;
 }
 
+/** Formats an unfocused idle threshold in seconds for UI labels (for example `30s`, `1 min`, `2m 30s`). */
+export function formatIdleDuration(seconds?: number | null): string {
+  const secs =
+    typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0
+      ? Math.round(seconds)
+      : DEFAULT_IDLE_TIMEOUT_SECS;
+  if (secs < 60) return `${secs}s`;
+  if (secs % 60 === 0) return `${secs / 60} min`;
+  return `${Math.floor(secs / 60)}m ${secs % 60}s`;
+}
+
 /** Returns the dynamic sentence explaining the active `UpdateMode`. */
-export function describeUpdateMode(mode: UpdateMode, idleActivityDetail?: string): string {
+export function describeUpdateMode(
+  mode: UpdateMode,
+  idleActivityDetail?: string,
+  idleTimeoutSecs?: number | null,
+): string {
   switch (mode) {
     case "manual":
       return "Only checks when you click Check Now.";
@@ -84,9 +102,14 @@ export function describeUpdateMode(mode: UpdateMode, idleActivityDetail?: string
     case "download":
       return "Downloads and verifies updates in the background, then installs on next launch or when you click Restart.";
     case "auto": {
+      const waitLabel = formatIdleDuration(idleTimeoutSecs);
       const detail = idleActivityDetail?.trim();
-      const busyPart = detail ? ` with ${detail}` : "";
-      return `Downloads in the background and restarts quietly after 5 min unfocused${busyPart} (never steals focus).`;
+      const busyPart = detail
+        ? /^no\b/i.test(detail)
+          ? `, with ${detail}`
+          : ` once ${detail} is idle`
+        : "";
+      return `Downloads in the background and restarts quietly after ${waitLabel} unfocused${busyPart} (never steals focus).`;
     }
   }
 }

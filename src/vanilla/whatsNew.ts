@@ -14,6 +14,7 @@ import {
   UPDATE_MODE_ORDER,
   describeUpdateMode,
   effectiveUpdateMode,
+  formatIdleDuration,
   formatRelativeCheckTime,
   getDownloadPercent,
   type UpdateMode,
@@ -1045,7 +1046,10 @@ function createVanillaUpdateBanner(
     banner.setAttribute("role", "status");
     const copy = el("div", "fui-update-banner-copy");
     copy.appendChild(el("div", "fui-update-banner-title fui-tabular", `${target} verified and ready`));
-    const suffix = effective === "auto" ? ", or quietly after 5 min unfocused." : ".";
+    const suffix =
+      effective === "auto"
+        ? `, or quietly after ${formatIdleDuration(snapshot.idleTimeoutSecs)} unfocused.`
+        : ".";
     copy.appendChild(el("div", "fui-update-banner-detail", `Will install on next launch${suffix}`));
     const restartBtn = el("button", "fui-btn fui-btn-primary fui-btn-sm", "Restart to Update");
     restartBtn.type = "button";
@@ -1190,7 +1194,15 @@ export function createWhatsNewAboutRow(opts: VanillaAboutRowOptions): HTMLDivEle
     }
     segRow.append(
       group,
-      el("div", "fui-about-toggle-desc", describeUpdateMode(activeMode, updater.idleActivityDetail)),
+      el(
+        "div",
+        "fui-about-toggle-desc",
+        describeUpdateMode(
+          activeMode,
+          updater.idleActivityDetail,
+          updater.snapshot.idleTimeoutSecs,
+        ),
+      ),
     );
     card.appendChild(segRow);
   }

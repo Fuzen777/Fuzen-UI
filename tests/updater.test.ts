@@ -4,6 +4,7 @@ import {
   buildUpdateResultToast,
   describeUpdateMode,
   effectiveUpdateMode,
+  formatIdleDuration,
   formatRelativeCheckTime,
   getDownloadPercent,
   parseOfferReleases,
@@ -42,11 +43,22 @@ describe("core/updater helpers", () => {
     expect(effectiveUpdateMode("auto", true)).toBe("auto");
   });
 
-  it("describes each update mode with optional app idle detail", () => {
+  it("describes each update mode with optional app idle detail and duration", () => {
+    expect(formatIdleDuration(30)).toBe("30s");
+    expect(formatIdleDuration(60)).toBe("1 min");
+    expect(formatIdleDuration(90)).toBe("1m 30s");
+    expect(formatIdleDuration(300)).toBe("5 min");
+    expect(formatIdleDuration(null)).toBe("30s");
+
     expect(describeUpdateMode("manual")).toContain("Check Now");
     expect(describeUpdateMode("notify")).toContain("daily");
     expect(describeUpdateMode("download")).toContain("next launch");
-    expect(describeUpdateMode("auto", "no active downloads")).toContain("no active downloads");
+    expect(describeUpdateMode("auto", "no active downloads")).toContain(
+      "after 30s unfocused, with no active downloads",
+    );
+    expect(describeUpdateMode("auto", "Google Drive sync", 60)).toContain(
+      "after 1 min unfocused once Google Drive sync is idle",
+    );
     expect(describeUpdateMode("auto")).toContain("never steals focus");
   });
 

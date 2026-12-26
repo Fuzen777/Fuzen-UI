@@ -2,6 +2,12 @@
 
 All notable changes to `@fuzen/ui` follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.8.3 · 2026-12-26
+
+### Improved
+
+- **Faster Background Update Timing** - Shortened the default updater startup check delay to 3 seconds with immediate download chaining once an update is found, lowered the default Auto-mode unfocused idle threshold to 30 seconds (checked every 5 seconds), and surfaced the configured idle duration dynamically in Settings → About.
+
 ## 0.8.2 · 2026-12-26
 
 ### Fixed

@@ -45,12 +45,12 @@ pub const READY_EVENT: &str = "fuzen-updater://ready";
 /// Event emitted when a post-restart outcome (`last-result.json`) is ready.
 pub const RESULT_EVENT: &str = "fuzen-updater://result";
 
-pub const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
-pub const CHECK_INITIAL_DELAY: Duration = Duration::from_secs(20);
+pub const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
+pub const CHECK_INITIAL_DELAY: Duration = Duration::from_secs(3);
 pub const CHECK_SCHEDULER_TICK: Duration = Duration::from_secs(15 * 60);
 pub const DAILY_CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 pub const AUTO_RETRY_COOLDOWN: Duration = Duration::from_secs(6 * 60 * 60);
-pub const IDLE_TICK_INTERVAL: Duration = Duration::from_secs(30);
+pub const IDLE_TICK_INTERVAL: Duration = Duration::from_secs(5);
 const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub type BusyCheckFn = Arc<dyn Fn() -> bool + Send + Sync>;
@@ -107,6 +107,20 @@ pub fn next_auto_action(
         return Some(AutoAction::Check);
     }
     None
+}
+
+/// Returns `true` when a background check that found an update should immediately chain into downloading.
+pub fn should_chain_download_after_check(
+    snapshot: &UpdaterSnapshot,
+    target_failed_before: bool,
+) -> bool {
+    snapshot.phase == UpdaterPhase::Available
+        && snapshot
+            .mode
+            .effective(snapshot.can_self_update)
+            .allows_auto_download()
+        && snapshot.target_version.is_some()
+        && !target_failed_before
 }
 
 /// Configuration captured from `Builder`.
@@ -278,6 +292,7 @@ impl UpdaterState {
         );
         snapshot.source_label = Some(source_label_for(copy_kind).to_owned());
         snapshot.should_defer_whats_new = should_defer_whats_new();
+        snapshot.idle_timeout_secs = config.idle_timeout.as_secs();
 
         if let Some(result) = read_last_result(&updates_dir) {
             snapshot.last_result = Some(result);
@@ -429,7 +444,15 @@ async fn run_scheduler_tick<R: Runtime>(app: &AppHandle<R>) {
     };
     match action {
         Some(AutoAction::Check) => {
-            let _ = check_now(app, false).await;
+            if let Ok(snap) = check_now(app, false).await {
+                let target_failed = snap
+                    .target_version
+                    .as_deref()
+                    .is_some_and(|v| is_failed(&state.updates_dir, v));
+                if should_chain_download_after_check(&snap, target_failed) {
+                    let _ = download_update(app, true).await;
+                }
+            }
         }
         Some(AutoAction::Download) => {
             let _ = download_update(app, true).await;
@@ -1076,5 +1099,43 @@ mod tests {
             ),
             Some(AutoAction::Download)
         );
+    }
+
+    #[test]
+    fn timing_defaults_and_download_chaining_match_contract() {
+        assert_eq!(CHECK_INITIAL_DELAY, Duration::from_secs(3));
+        assert_eq!(DEFAULT_IDLE_TIMEOUT, Duration::from_secs(30));
+        assert_eq!(IDLE_TICK_INTERVAL, Duration::from_secs(5));
+
+        let mut snap = UpdaterSnapshot::initial(
+            "0.1.0".to_owned(),
+            UpdateMode::Auto,
+            CopyKind::Installed,
+            true,
+            None,
+        );
+        assert_eq!(snap.idle_timeout_secs, 30);
+
+        snap.phase = UpdaterPhase::Available;
+        snap.target_version = Some("0.2.0".to_owned());
+        assert!(should_chain_download_after_check(&snap, false));
+        assert!(!should_chain_download_after_check(&snap, true));
+
+        snap.mode = UpdateMode::Download;
+        assert!(should_chain_download_after_check(&snap, false));
+
+        snap.mode = UpdateMode::Notify;
+        assert!(!should_chain_download_after_check(&snap, false));
+
+        snap.mode = UpdateMode::Manual;
+        assert!(!should_chain_download_after_check(&snap, false));
+
+        snap.mode = UpdateMode::Auto;
+        snap.can_self_update = false;
+        assert!(!should_chain_download_after_check(&snap, false));
+
+        snap.can_self_update = true;
+        snap.phase = UpdaterPhase::UpToDate;
+        assert!(!should_chain_download_after_check(&snap, false));
     }
 }
