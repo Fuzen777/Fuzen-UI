@@ -1,6 +1,6 @@
-# @fuzen/ui
+# Fuzen-Kit (@fuzen/ui)
 
-Shared UI core, token-mapped CSS, React 19 components, vanilla DOM renderers, and a Tauri title bar for Fuzen apps.
+Shared UI core, token-mapped CSS, React 19 components, vanilla DOM renderers, and Tauri platform plugins for Fuzen apps.
 
 ## Features
 
@@ -24,7 +24,7 @@ allow-remote=root
 ```json
 {
   "dependencies": {
-    "@fuzen/ui": "https://github.com/Fuzen777/Fuzen-UI/releases/download/v0.2.0/fuzen-ui-0.2.0.tgz"
+    "@fuzen/ui": "https://github.com/Fuzen777/Fuzen-Kit/releases/download/v0.2.0/fuzen-ui-0.2.0.tgz"
   }
 }
 ```
@@ -75,7 +75,7 @@ For a Tauri 2 window with `"decorations": false`. The empty space of the bar mov
 1. Add the plugin to `src-tauri/Cargo.toml`, with the same version as the npm package. Snap Layouts need it; without it, everything else works.
 
    ```toml
-   tauri-plugin-fuzen-title-bar = { git = "https://github.com/Fuzen777/Fuzen-UI", tag = "vX.Y.Z" }
+   tauri-plugin-fuzen-title-bar = { git = "https://github.com/Fuzen777/Fuzen-Kit", tag = "vX.Y.Z" }
    ```
 
 2. Register it:
@@ -127,7 +127,7 @@ Unified Style A2 toast stack (12 px radius, single 1 px border, no side stripe, 
 
 - **In-app (React)**: Wrap the app root in `<ToastProvider bottomOffset={16}>`, push toasts via `useToast().show(...)`, and mount `<NotificationBell />` + `<NotificationHistoryDrawer />` strictly below the title bar.
 - **In-app (Vanilla)**: Call `createToastHost()` and `createNotificationHistoryDrawer()`.
-- **Desktop overlay (Tauri 2)**: Add `tauri-plugin-fuzen-notifications = { git = "https://github.com/Fuzen777/Fuzen-UI", tag = "vX.Y.Z" }`, grant `"fuzen-notifications:default"` in capabilities for both the main window and `"fuzen-toast-overlay"`, and render `<ToastOverlay />` (or `mountToastOverlay`) inside the overlay route (`index.html?window=fuzen-toasts`). Simultaneous overlays from different Fuzen apps stack with an 8 px gap using `Local\FuzenToastOverlayLayout` and `FUZEN_TOAST_OVERLAY:<app-id>:<corner>` discovery — zero background daemon required.
+- **Desktop overlay (Tauri 2)**: Add `tauri-plugin-fuzen-notifications = { git = "https://github.com/Fuzen777/Fuzen-Kit", tag = "vX.Y.Z" }`, grant `"fuzen-notifications:default"` in capabilities for both the main window and `"fuzen-toast-overlay"`, and render `<ToastOverlay />` (or `mountToastOverlay`) inside the overlay route (`index.html?window=fuzen-toasts`). Simultaneous overlays from different Fuzen apps stack with an 8 px gap using `Local\FuzenToastOverlayLayout` and `FUZEN_TOAST_OVERLAY:<app-id>:<corner>` discovery — zero background daemon required.
 
 ## Customization
 
@@ -147,7 +147,7 @@ Override any `--fui-*` token in your app stylesheet to plug in your app's signat
 npm install
 npm run dev       # local playground
 npm run check     # typecheck + lint + test + build
-npm run check:rust # the title bar plugin: format + lint + test (Windows)
+npm run check:rust # Tauri plugins: format + lint + test (Windows)
 npm run desktop   # the title bar in a real window
 npm run desktop:several # the same, with a web view for each part of the window
 npm run pack:release

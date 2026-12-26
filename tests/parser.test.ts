@@ -273,7 +273,7 @@ describe("helpers", () => {
   });
 
   it("sanitizes unsafe inline links", () => {
-    expect(isSafeWebUrl("https://github.com/Fuzen777/Fuzen-UI")).toBe(true);
+    expect(isSafeWebUrl("https://github.com/Fuzen777/Fuzen-Kit")).toBe(true);
     expect(isSafeWebUrl("javascript:alert(1)")).toBe(false);
     expect(parseInlineSpans("**Bold** `code` [Safe](https://example.com) [Bad](javascript:x)")).toEqual([
       { kind: "bold", text: "Bold" },

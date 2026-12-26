@@ -1,5 +1,5 @@
 {
-  "name": "Fuzen-UI",
+  "name": "Fuzen-Kit",
   "versionFiles": [
     { "path": "package.json", "kind": "package-json" },
     { "path": "package-lock.json", "kind": "package-lock" },

@@ -1,9 +1,9 @@
 ---
 type: Agent Instructions
 ---
-# Fuzen-UI
+# Fuzen-Kit
 
-Shared UI package (`@fuzen/ui`) consumed by Fuzen's web-tech apps as a pinned GitHub Release tarball (`.tgz`) or Git tag.
+Shared UI and Tauri platform repository hosting `@fuzen/ui` (pinned GitHub Release `.tgz`) and `tauri-plugin-fuzen-*` crates (pinned Git tag), consumed by Fuzen's web-tech apps.
 
 ## Architecture
 
