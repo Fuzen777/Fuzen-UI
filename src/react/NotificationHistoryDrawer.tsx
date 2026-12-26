@@ -223,9 +223,25 @@ export function NotificationHistoryDrawer({
                       </span>
                     </div>
                     {entry.message && <div className="fui-notif-row-msg">{entry.message}</div>}
+                    {entry.chips && entry.chips.length > 0 && (
+                      <div className="fui-toast-chips">
+                        {entry.chips.map((chip, index) => (
+                          <span
+                            key={`${chip.label}-${index}`}
+                            className="fui-toast-chip"
+                            data-chip-tone={
+                              chip.tone && chip.tone !== "neutral" ? chip.tone : undefined
+                            }
+                          >
+                            <span className="fui-toast-chip-value">{chip.value}</span>
+                            <span>{chip.label}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     <div className="fui-notif-row-meta">
                       <span className="fui-notif-tone-chip" data-tone={entry.tone}>
-                        {TONE_LABELS[entry.tone]}
+                        {entry.badge ?? TONE_LABELS[entry.tone]}
                       </span>
                       {originParts.length > 0 && (
                         <span className="fui-notif-row-origin">{originParts.join(" · ")}</span>

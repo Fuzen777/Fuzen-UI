@@ -5,6 +5,18 @@
 
 export type NotificationTone = "info" | "success" | "warning" | "error";
 
+export type NotificationCardStyle = "default" | "milestone";
+
+export type NotificationChipTone = "neutral" | "info" | "success" | "warning" | "error";
+
+export interface NotificationChip {
+  label: string;
+  value: string | number;
+  tone?: NotificationChipTone;
+}
+
+export type NotificationSoundPreset = "default" | "completion" | "none";
+
 export type NotificationSource = "in-app" | "desktop" | "dnd";
 
 export type NotificationCorner = "br" | "tr" | "bl" | "tl";
@@ -51,6 +63,14 @@ export interface NotificationInput {
   message?: string;
   /** Optional muted secondary line (error cause, skipped summary, path, etc.). */
   detail?: string;
+  /** Visual card variant (`"milestone"` adds tonal wash/border and prominent title weight). */
+  cardStyle?: NotificationCardStyle;
+  /** Optional compact status pill tag shown beside the title (e.g. `"Cycle Done"`). */
+  badge?: string;
+  /** Optional inline tabular-nums summary chips (e.g. Done / Review / Deferred / Left). */
+  chips?: readonly NotificationChip[];
+  /** Optional per-notification sound preset override (`"completion"`, `"default"`, or `"none"`). */
+  sound?: NotificationSoundPreset;
   /** Logical category key for 1 s burst coalescing. */
   coalesceKey?: string;
   /** Whether coalescing matches `coalesceKey` alone or `coalesceKey` + `title`. Defaults to `"key"`. */
@@ -74,6 +94,10 @@ export interface NotificationRecord {
   title: string;
   message?: string;
   detail?: string;
+  cardStyle?: NotificationCardStyle;
+  badge?: string;
+  chips?: readonly NotificationChip[];
+  sound?: NotificationSoundPreset;
   coalesceKey?: string;
   coalesceScope: NotificationCoalesceScope;
   count: number;
@@ -99,6 +123,9 @@ export interface NotificationHistoryEntry {
   title: string;
   message?: string;
   detail?: string;
+  cardStyle?: NotificationCardStyle;
+  badge?: string;
+  chips?: readonly NotificationChip[];
   count: number;
   read: boolean;
   source: NotificationSource;
@@ -127,6 +154,7 @@ export interface NotificationStoreOptions {
   setTimeoutFn?: (callback: () => void, ms: number) => ReturnType<typeof setTimeout>;
   clearTimeoutFn?: (handle: ReturnType<typeof setTimeout>) => void;
   playSoundFn?: (tone: NotificationTone) => void;
+  playCompletionSoundFn?: () => void;
 }
 
 export const DEFAULT_TOAST_TTL_MS = 5000;
@@ -138,22 +166,31 @@ export const TOAST_EXIT_MS = 240;
 
 let sharedAudioContext: AudioContext | null = null;
 
+function getSharedAudioContext(): AudioContext | null {
+  const AudioCtx =
+    typeof window !== "undefined"
+      ? (window.AudioContext ??
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
+      : undefined;
+  if (!AudioCtx) return null;
+  sharedAudioContext = sharedAudioContext ?? new AudioCtx();
+  if (sharedAudioContext.state === "suspended") {
+    void sharedAudioContext.resume().catch(() => {});
+  }
+  return sharedAudioContext;
+}
+
 /**
  * Plays a gentle two-note Web Audio sine chime for the given notification tone.
  * Safe no-op in environments without Web Audio support.
  */
 export function playNotificationChime(tone: NotificationTone): void {
   try {
-    const AudioCtx =
-      typeof window !== "undefined"
-        ? (window.AudioContext ??
-            (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
-        : undefined;
-    if (!AudioCtx) return;
-    sharedAudioContext = sharedAudioContext ?? new AudioCtx();
-    const now = sharedAudioContext.currentTime;
-    const oscillator = sharedAudioContext.createOscillator();
-    const gain = sharedAudioContext.createGain();
+    const ctx = getSharedAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
     const frequencies: Record<NotificationTone, readonly [number, number]> = {
       info: [523.25, 659.25],
       success: [587.33, 880],
@@ -168,11 +205,62 @@ export function playNotificationChime(tone: NotificationTone): void {
     gain.gain.exponentialRampToValueAtTime(0.055, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
     oscillator.connect(gain);
-    gain.connect(sharedAudioContext.destination);
+    gain.connect(ctx.destination);
     oscillator.start(now);
     oscillator.stop(now + 0.24);
   } catch {
     // Ignore audio errors when autoplay is blocked or AudioContext is unavailable.
+  }
+}
+
+/**
+ * Plays an ascending 3-note triangle-wave bell chime (`C5 -> E5 -> C6`) for
+ * work-cycle completion milestones. Safe no-op when Web Audio is unavailable.
+ */
+export function playCompletionChime(): void {
+  try {
+    const ctx = getSharedAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes: readonly { freq: number; offset: number; decay: number }[] = [
+      { freq: 523.25, offset: 0, decay: 0.22 },
+      { freq: 659.25, offset: 0.09, decay: 0.22 },
+      { freq: 1046.5, offset: 0.18, decay: 0.38 },
+    ];
+    for (const note of notes) {
+      const start = now + note.offset;
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = "triangle";
+      oscillator.frequency.setValueAtTime(note.freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.075, start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + note.decay);
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(start);
+      oscillator.stop(start + note.decay + 0.02);
+    }
+  } catch {
+    // Ignore audio errors when autoplay is blocked or AudioContext is unavailable.
+  }
+}
+
+/**
+ * Dispatches notification audio honoring an explicit per-notification preset override.
+ */
+export function playNotificationSound(
+  tone: NotificationTone,
+  preset: NotificationSoundPreset | undefined,
+  defaultSoundEnabled: boolean,
+): void {
+  if (preset === "none") return;
+  if (preset === "completion") {
+    playCompletionChime();
+    return;
+  }
+  if (preset === "default" || defaultSoundEnabled) {
+    playNotificationChime(tone);
   }
 }
 
@@ -223,6 +311,7 @@ export class NotificationStore {
   private readonly setTimeoutFn: (callback: () => void, ms: number) => ReturnType<typeof setTimeout>;
   private readonly clearTimeoutFn: (handle: ReturnType<typeof setTimeout>) => void;
   private readonly playSoundFn: (tone: NotificationTone) => void;
+  private readonly playCompletionSoundFn: () => void;
 
   private toasts: NotificationRecord[] = [];
   private history: NotificationHistoryEntry[] = [];
@@ -246,14 +335,32 @@ export class NotificationStore {
     this.setTimeoutFn = options.setTimeoutFn ?? ((cb, ms) => setTimeout(cb, ms));
     this.clearTimeoutFn = options.clearTimeoutFn ?? ((handle) => clearTimeout(handle));
     this.playSoundFn = options.playSoundFn ?? playNotificationChime;
+    this.playCompletionSoundFn = options.playCompletionSoundFn ?? playCompletionChime;
     this.snapshot = this.buildSnapshot();
+  }
+
+  private playSoundFor(tone: NotificationTone, preset: NotificationSoundPreset | undefined): void {
+    if (preset === "none") return;
+    if (preset === "completion") {
+      this.playCompletionSoundFn();
+      return;
+    }
+    if (preset === "default" || this.config.sound) {
+      this.playSoundFn(tone);
+    }
   }
 
   private buildSnapshot(): NotificationSnapshot {
     const unreadCount = this.history.reduce((total, entry) => total + (entry.read ? 0 : 1), 0);
     return {
-      toasts: this.toasts.map((toast) => ({ ...toast })),
-      history: this.history.map((entry) => ({ ...entry })),
+      toasts: this.toasts.map((toast) => ({
+        ...toast,
+        chips: toast.chips ? [...toast.chips] : undefined,
+      })),
+      history: this.history.map((entry) => ({
+        ...entry,
+        chips: entry.chips ? [...entry.chips] : undefined,
+      })),
       paused: this.paused,
       unreadCount,
     };
@@ -332,6 +439,9 @@ export class NotificationStore {
       match.count = toast.count;
       match.message = toast.message;
       match.detail = toast.detail;
+      match.cardStyle = toast.cardStyle;
+      match.badge = toast.badge;
+      match.chips = toast.chips ? [...toast.chips] : undefined;
       match.tone = toast.tone;
       match.updatedAt = toast.updatedAt;
     }
@@ -397,6 +507,10 @@ export class NotificationStore {
         if (input.action !== undefined) existing.action = input.action;
         if (input.app !== undefined) existing.app = input.app;
         if (input.target !== undefined) existing.target = input.target;
+        if (input.cardStyle !== undefined) existing.cardStyle = input.cardStyle;
+        if (input.badge !== undefined) existing.badge = input.badge;
+        if (input.chips !== undefined) existing.chips = [...input.chips];
+        if (input.sound !== undefined) existing.sound = input.sound;
         const copyFn = input.coalescedCopy ?? existing.coalescedCopy;
         if (copyFn) {
           existing.coalescedCopy = copyFn;
@@ -415,7 +529,7 @@ export class NotificationStore {
         existing.remainingMs = resolvedTtl;
         this.scheduleTimer(existing);
         this.updateHistoryForCoalesce(existing);
-        if (this.config.sound) this.playSoundFn(existing.tone);
+        this.playSoundFor(existing.tone, existing.sound);
         this.emit();
         return existing.id;
       }
@@ -434,6 +548,10 @@ export class NotificationStore {
       title: input.title,
       message: input.message,
       detail: input.detail,
+      cardStyle: input.cardStyle,
+      badge: input.badge,
+      chips: input.chips ? [...input.chips] : undefined,
+      sound: input.sound,
       coalesceKey: input.coalesceKey,
       coalesceScope: scope,
       count: added,
@@ -463,6 +581,9 @@ export class NotificationStore {
         title: record.title,
         message: record.message,
         detail: record.detail,
+        cardStyle: record.cardStyle,
+        badge: record.badge,
+        chips: record.chips ? [...record.chips] : undefined,
         count: record.count,
         read: false,
         source,
@@ -473,7 +594,7 @@ export class NotificationStore {
       });
     }
 
-    if (this.config.sound) this.playSoundFn(record.tone);
+    this.playSoundFor(record.tone, record.sound);
     this.emit();
     return record.id;
   }
@@ -504,6 +625,9 @@ export class NotificationStore {
       title: input.title,
       message: input.message,
       detail: input.detail,
+      cardStyle: input.cardStyle,
+      badge: input.badge,
+      chips: input.chips ? [...input.chips] : undefined,
       count: Math.max(1, input.count ?? 1),
       read: false,
       source: "dnd",

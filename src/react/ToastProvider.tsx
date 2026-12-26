@@ -15,6 +15,7 @@ import {
   type NotificationDensity,
   type NotificationHistoryEntry,
   type NotificationInput,
+  type NotificationRecord,
   type NotificationSource,
 } from "../core/notifications.js";
 import { attachTooltipHost } from "../core/tooltip.js";
@@ -53,6 +54,8 @@ export interface ToastProviderProps {
   manageTooltips?: boolean;
   /** Optional custom portal target (defaults to `document.body`). */
   portalTarget?: Element | null;
+  /** Optional handler invoked when clicking an in-app toast that carries a `target`. */
+  onSelect?: (toast: NotificationRecord) => void;
 }
 
 function toCssLength(value: number | string): string {
@@ -76,6 +79,7 @@ export function ToastProvider({
   maxHistory = 50,
   manageTooltips = false,
   portalTarget,
+  onSelect,
 }: ToastProviderProps) {
   const [internalStore] = useState<NotificationStore | null>(() =>
     externalStore
@@ -176,6 +180,9 @@ export function ToastProvider({
               title={toast.title}
               message={toast.message}
               detail={toast.detail}
+              cardStyle={toast.cardStyle}
+              badge={toast.badge}
+              chips={toast.chips}
               count={toast.count}
               revision={toast.revision}
               action={toast.action}
@@ -186,6 +193,14 @@ export function ToastProvider({
               target={toast.target}
               onDismiss={() => store.dismiss(toast.id)}
               onAction={toast.action ? () => void store.runAction(toast.id) : undefined}
+              onOpen={
+                onSelect && toast.target
+                  ? () => {
+                      store.dismiss(toast.id);
+                      onSelect(toast);
+                    }
+                  : undefined
+              }
             />
           </div>
         </div>

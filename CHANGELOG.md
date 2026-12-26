@@ -2,6 +2,13 @@
 
 All notable changes to `@fuzen/ui` follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.7.0 · 2026-12-26
+
+### Features
+
+- **Shared Icon Picker Popover** - Added a zero-dependency searchable Lucide icon picker popover for React and plain JavaScript with keyboard navigation, clear/default action, and custom tooltip support.
+- **Milestone Notification Cards** - Added a tinted milestone toast variant with a status pill badge, inline summary count chips, clickable in-app routing, and an ascending three-note completion chime preset across React, plain JavaScript, and the Tauri desktop overlay plugin.
+
 ## 0.6.0 · 2026-12-25
 
 ### Features

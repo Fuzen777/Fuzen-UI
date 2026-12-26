@@ -178,4 +178,76 @@ describe("Notifications (React)", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("renders milestone ToastCard, ToastProvider onSelect routing, and drawer badge/chips", () => {
+    const onSelect = vi.fn();
+    const store = new NotificationStore({ exitMs: 0 });
+    function MilestoneTrigger() {
+      const { show } = useToast();
+      return (
+        <button
+          type="button"
+          onClick={() =>
+            show({
+              tone: "warning",
+              title: "Koma Work Cycle",
+              message: "One task deferred for review.",
+              cardStyle: "milestone",
+              badge: "Needs Attention",
+              chips: [
+                { label: "Done", value: 1, tone: "success" },
+                { label: "Deferred", value: 1, tone: "warning" },
+              ],
+              ttlMs: null,
+              target: { id: "project:koma", label: "Koma" },
+            })
+          }
+        >
+          Trigger Milestone
+        </button>
+      );
+    }
+
+    const { container } = render(
+      <ToastProvider store={store} onSelect={onSelect}>
+        <MilestoneTrigger />
+        <NotificationHistoryDrawer
+          open
+          entries={[
+            {
+              id: 1,
+              tone: "warning",
+              title: "Koma Work Cycle",
+              cardStyle: "milestone",
+              badge: "Needs Attention",
+              chips: [{ label: "Deferred", value: 1, tone: "warning" }],
+              count: 1,
+              read: false,
+              source: "dnd",
+              createdAt: Date.now(),
+              updatedAt: Date.now(),
+            },
+          ]}
+          onClose={() => {}}
+        />
+      </ToastProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Trigger Milestone" }));
+    const card = document.body.querySelector(".fui-toast-card") as HTMLElement;
+    expect(card.dataset.cardStyle).toBe("milestone");
+    expect(card.dataset.tone).toBe("warning");
+    expect(card.querySelector(".fui-toast-badge")?.textContent).toBe("Needs Attention");
+    expect(card.querySelectorAll(".fui-toast-chip")).toHaveLength(2);
+    expect(card.querySelector(".fui-toast-countdown")).toBeNull();
+    expect(container.querySelectorAll("[title]")).toHaveLength(0);
+    expect(document.body.querySelector(".fui-notif-tone-chip")?.textContent).toBe(
+      "Needs Attention",
+    );
+
+    fireEvent.click(card);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect.mock.calls[0][0].target).toEqual({ id: "project:koma", label: "Koma" });
+    expect(store.getSnapshot().toasts).toHaveLength(0);
+  });
 });

@@ -160,6 +160,7 @@ export function createToastHost(options: VanillaToastHostOptions = {}): VanillaT
       const innerSlot = el("div", "fui-toast-slot-inner");
       const card = el("div", "fui-toast-card");
       card.dataset.tone = toast.tone;
+      if (toast.cardStyle === "milestone") card.dataset.cardStyle = "milestone";
       card.setAttribute("role", toast.tone === "error" ? "alert" : "status");
       card.addEventListener("click", () => store.dismiss(toast.id));
       card.addEventListener("keydown", (event) => {
@@ -175,6 +176,9 @@ export function createToastHost(options: VanillaToastHostOptions = {}): VanillaT
       const content = el("div", "fui-toast-content");
       const titleRow = el("div", "fui-toast-title-row");
       titleRow.appendChild(el("div", "fui-toast-card-title", toast.title));
+      if (toast.badge) {
+        titleRow.appendChild(el("span", "fui-toast-badge", toast.badge));
+      }
       if (toast.count > 1) {
         const badge = el(
           "span",
@@ -190,6 +194,17 @@ export function createToastHost(options: VanillaToastHostOptions = {}): VanillaT
       }
       if (toast.detail) {
         content.appendChild(el("div", "fui-toast-detail", toast.detail));
+      }
+      if (toast.chips && toast.chips.length > 0) {
+        const chipsRow = el("div", "fui-toast-chips");
+        for (const chip of toast.chips) {
+          const chipEl = el("span", "fui-toast-chip");
+          if (chip.tone && chip.tone !== "neutral") chipEl.dataset.chipTone = chip.tone;
+          chipEl.appendChild(el("span", "fui-toast-chip-value", String(chip.value)));
+          chipEl.appendChild(el("span", undefined, chip.label));
+          chipsRow.appendChild(chipEl);
+        }
+        content.appendChild(chipsRow);
       }
       if (toast.action) {
         const actionRow = el("div", "fui-toast-action-row");
@@ -499,9 +514,20 @@ export function createNotificationHistoryDrawer(
         if (entry.message) {
           body.appendChild(el("div", "fui-notif-row-msg", entry.message));
         }
+        if (entry.chips && entry.chips.length > 0) {
+          const chipsRow = el("div", "fui-toast-chips");
+          for (const chip of entry.chips) {
+            const chipEl = el("span", "fui-toast-chip");
+            if (chip.tone && chip.tone !== "neutral") chipEl.dataset.chipTone = chip.tone;
+            chipEl.appendChild(el("span", "fui-toast-chip-value", String(chip.value)));
+            chipEl.appendChild(el("span", undefined, chip.label));
+            chipsRow.appendChild(chipEl);
+          }
+          body.appendChild(chipsRow);
+        }
 
         const meta = el("div", "fui-notif-row-meta");
-        const toneChip = el("span", "fui-notif-tone-chip", TONE_LABELS[entry.tone]);
+        const toneChip = el("span", "fui-notif-tone-chip", entry.badge ?? TONE_LABELS[entry.tone]);
         toneChip.dataset.tone = entry.tone;
         meta.appendChild(toneChip);
         const originParts = [entry.app?.shortName ?? entry.app?.name, entry.target?.label].filter(

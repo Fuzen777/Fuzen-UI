@@ -1,7 +1,7 @@
 import { ICONS } from "../../core/icons.js";
 import {
   DEFAULT_TOAST_TTL_MS,
-  playNotificationChime,
+  playNotificationSound,
   type NotificationAppIdentity,
   type NotificationDensity,
   type NotificationTone,
@@ -145,11 +145,15 @@ export function mountToastOverlay(
           remainingMs: ttl,
           startedAt: ttl !== null && !paused ? now : null,
         });
-        if (playSound && newest && newest.id === item.id) {
+        const shouldPlaySound =
+          item.sound === "completion" ||
+          item.sound === "default" ||
+          (item.sound === undefined && playSound);
+        if (shouldPlaySound && newest && newest.id === item.id) {
           const soundKey = `${item.id}:${item.revision}`;
           if (lastSoundKey !== soundKey) {
             lastSoundKey = soundKey;
-            playNotificationChime(item.tone);
+            playNotificationSound(item.tone, item.sound, playSound);
           }
         }
       }
@@ -171,6 +175,7 @@ export function mountToastOverlay(
     for (const item of items) {
       const card = el("div", "fui-toast-card");
       card.dataset.tone = item.tone;
+      if (item.cardStyle === "milestone") card.dataset.cardStyle = "milestone";
       card.dataset.variant = "desktop";
       card.setAttribute("role", item.tone === "error" ? "alert" : "status");
       card.addEventListener("click", () => void openOverlayNotification(item.id, item.target));
@@ -206,6 +211,9 @@ export function mountToastOverlay(
       const content = el("div", "fui-toast-content");
       const titleRow = el("div", "fui-toast-title-row");
       titleRow.appendChild(el("div", "fui-toast-card-title", item.title));
+      if (item.badge) {
+        titleRow.appendChild(el("span", "fui-toast-badge", item.badge));
+      }
       if (item.count > 1) {
         titleRow.appendChild(
           el(
@@ -218,6 +226,17 @@ export function mountToastOverlay(
       content.appendChild(titleRow);
       if (item.message) content.appendChild(el("div", "fui-toast-message", item.message));
       if (item.detail) content.appendChild(el("div", "fui-toast-detail", item.detail));
+      if (item.chips && item.chips.length > 0) {
+        const chipsRow = el("div", "fui-toast-chips");
+        for (const chip of item.chips) {
+          const chipEl = el("span", "fui-toast-chip");
+          if (chip.tone && chip.tone !== "neutral") chipEl.dataset.chipTone = chip.tone;
+          chipEl.appendChild(el("span", "fui-toast-chip-value", String(chip.value)));
+          chipEl.appendChild(el("span", undefined, chip.label));
+          chipsRow.appendChild(chipEl);
+        }
+        content.appendChild(chipsRow);
+      }
       if (item.target) {
         const appLabel = app?.shortName ?? app?.name;
         content.appendChild(
@@ -283,13 +302,10 @@ export function mountToastOverlay(
   }, 80);
 
   let active = true;
-  void getOverlayConfig().then((cfg) => {
+  void Promise.all([getOverlayConfig(), getOverlayNotifications()]).then(([cfg, initial]) => {
     if (!active) return;
     config = cfg;
-    render();
-  });
-  void getOverlayNotifications().then((initial) => {
-    if (active) syncTimers(initial, false);
+    syncTimers(initial, cfg.sound);
   });
   const stopList = watchOverlayNotifications((next) => {
     if (active) syncTimers(next, config.sound);

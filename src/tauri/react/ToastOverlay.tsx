@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DEFAULT_TOAST_TTL_MS,
-  playNotificationChime,
+  playNotificationSound,
   type NotificationAppIdentity,
   type NotificationDensity,
 } from "../../core/notifications.js";
@@ -92,11 +92,15 @@ export function ToastOverlay({
           if (existing && existing.item.revision !== item.revision) {
             dismissingIdsRef.current.delete(item.id);
           }
-          if (playSound && newest && newest.id === item.id) {
+          const shouldPlaySound =
+            item.sound === "completion" ||
+            item.sound === "default" ||
+            (item.sound === undefined && playSound);
+          if (shouldPlaySound && newest && newest.id === item.id) {
             const soundKey = `${item.id}:${item.revision}`;
             if (lastSoundKeyRef.current !== soundKey) {
               lastSoundKeyRef.current = soundKey;
-              playNotificationChime(item.tone);
+              playNotificationSound(item.tone, item.sound, playSound);
             }
           }
           return {
@@ -119,13 +123,11 @@ export function ToastOverlay({
   useEffect(() => {
     let active = true;
     let soundEnabled = false;
-    void getOverlayConfig().then((cfg) => {
+    void Promise.all([getOverlayConfig(), getOverlayNotifications()]).then(([cfg, initial]) => {
       if (!active) return;
       soundEnabled = cfg.sound;
       setConfig(cfg);
-    });
-    void getOverlayNotifications().then((initial) => {
-      if (active) syncEntries(initial, false);
+      syncEntries(initial, cfg.sound);
     });
     const stopList = watchOverlayNotifications((next) => {
       if (active) syncEntries(next, soundEnabled);
@@ -232,6 +234,9 @@ export function ToastOverlay({
           title={entry.item.title}
           message={entry.item.message}
           detail={entry.item.detail}
+          cardStyle={entry.item.cardStyle}
+          badge={entry.item.badge}
+          chips={entry.item.chips}
           count={entry.item.count}
           revision={entry.item.revision}
           app={entry.item.app ?? config.app ?? defaultApp}

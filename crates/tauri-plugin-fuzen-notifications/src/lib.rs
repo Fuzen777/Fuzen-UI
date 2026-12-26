@@ -12,8 +12,9 @@ pub use overlay::{
     OVERLAY_LABEL, OverlayConfig,
 };
 pub use stack::{
-    AppIdentity, CoalesceScope, NotificationInput, NotificationTarget, NotificationTone,
-    OverlayToast, ToastStack,
+    AppIdentity, CoalesceScope, NotificationCardStyle, NotificationChip, NotificationChipTone,
+    NotificationInput, NotificationSoundPreset, NotificationTarget, NotificationTone, OverlayToast,
+    ToastStack,
 };
 
 use tauri::{

@@ -2,7 +2,10 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
   NotificationAppIdentity,
+  NotificationCardStyle,
+  NotificationChip,
   NotificationCorner,
+  NotificationSoundPreset,
   NotificationTarget,
   NotificationTone,
 } from "../core/notifications.js";
@@ -19,6 +22,10 @@ export interface OverlayNotification {
   title: string;
   message?: string;
   detail?: string;
+  cardStyle?: NotificationCardStyle;
+  badge?: string;
+  chips?: NotificationChip[];
+  sound?: NotificationSoundPreset;
   count: number;
   revision: number;
   ttlMs?: number | null;
@@ -31,6 +38,10 @@ export interface OverlayNotificationInput {
   title: string;
   message?: string;
   detail?: string;
+  cardStyle?: NotificationCardStyle;
+  badge?: string;
+  chips?: NotificationChip[];
+  sound?: NotificationSoundPreset;
   coalesceKey?: string;
   coalesceScope?: "kind" | "kindAndTitle";
   coalescedTitle?: string;

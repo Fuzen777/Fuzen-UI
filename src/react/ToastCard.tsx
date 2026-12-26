@@ -2,6 +2,8 @@ import { type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { ICONS } from "../core/icons.js";
 import type {
   NotificationAppIdentity,
+  NotificationCardStyle,
+  NotificationChip,
   NotificationTarget,
   NotificationTone,
 } from "../core/notifications.js";
@@ -17,6 +19,9 @@ export interface ToastCardProps {
   title: ReactNode;
   message?: ReactNode;
   detail?: ReactNode;
+  cardStyle?: NotificationCardStyle;
+  badge?: string;
+  chips?: readonly NotificationChip[];
   /** Optional custom sub-content (e.g. skipped export details). */
   children?: ReactNode;
   count?: number;
@@ -59,6 +64,9 @@ export function ToastCard({
   title,
   message,
   detail,
+  cardStyle,
+  badge,
+  chips,
   children,
   count = 1,
   revision = 0,
@@ -81,7 +89,7 @@ export function ToastCard({
     countdownRatio === null ? null : Math.max(0, Math.min(1, countdownRatio));
 
   const handleCardClick = () => {
-    if (isDesktop && onOpen) {
+    if (onOpen) {
       onOpen();
       return;
     }
@@ -117,6 +125,7 @@ export function ToastCard({
     <div
       className={classes}
       data-tone={tone}
+      data-card-style={cardStyle === "milestone" ? "milestone" : undefined}
       data-variant={variant}
       role={tone === "error" ? "alert" : "status"}
       onClick={handleCardClick}
@@ -142,6 +151,7 @@ export function ToastCard({
         <div className="fui-toast-content">
           <div className="fui-toast-title-row">
             <div className="fui-toast-card-title">{title}</div>
+            {badge && <span className="fui-toast-badge">{badge}</span>}
             {count > 1 && (
               <span
                 key={`${count}-${revision}`}
@@ -158,6 +168,20 @@ export function ToastCard({
           )}
           {detail !== undefined && detail !== null && detail !== "" && (
             <div className="fui-toast-detail">{detail}</div>
+          )}
+          {chips && chips.length > 0 && (
+            <div className="fui-toast-chips">
+              {chips.map((chip, index) => (
+                <span
+                  key={`${chip.label}-${index}`}
+                  className="fui-toast-chip"
+                  data-chip-tone={chip.tone && chip.tone !== "neutral" ? chip.tone : undefined}
+                >
+                  <span className="fui-toast-chip-value">{chip.value}</span>
+                  <span>{chip.label}</span>
+                </span>
+              ))}
+            </div>
           )}
           {children && <div className="fui-toast-extra">{children}</div>}
           {action && onAction && (

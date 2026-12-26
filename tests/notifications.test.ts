@@ -242,4 +242,51 @@ describe("NotificationStore", () => {
     store.clearHistory();
     expect(store.getSnapshot().history).toHaveLength(0);
   });
+
+  it("preserves milestone metadata and honors per-notification sound presets", () => {
+    const clock = createFakeClock();
+    const chime = vi.fn();
+    const completionChime = vi.fn();
+    const store = new NotificationStore({
+      now: clock.now,
+      setTimeoutFn: clock.setTimeoutFn,
+      clearTimeoutFn: clock.clearTimeoutFn,
+      playSoundFn: chime,
+      playCompletionSoundFn: completionChime,
+      sound: false,
+      exitMs: 0,
+    });
+
+    store.push({
+      tone: "success",
+      title: "Koma Work Cycle",
+      cardStyle: "milestone",
+      badge: "Cycle Done",
+      chips: [
+        { label: "Done", value: 2, tone: "success" },
+        { label: "Deferred", value: 1, tone: "warning" },
+      ],
+      sound: "completion",
+      ttlMs: null,
+    });
+    expect(completionChime).toHaveBeenCalledTimes(1);
+    expect(chime).not.toHaveBeenCalled();
+
+    const snap = store.getSnapshot();
+    expect(snap.toasts[0].cardStyle).toBe("milestone");
+    expect(snap.toasts[0].badge).toBe("Cycle Done");
+    expect(snap.toasts[0].chips).toHaveLength(2);
+    expect(snap.history[0].cardStyle).toBe("milestone");
+    expect(snap.history[0].badge).toBe("Cycle Done");
+    expect(snap.history[0].chips).toHaveLength(2);
+
+    store.configure({ sound: true });
+    store.push({
+      tone: "info",
+      title: "Muted Milestone",
+      sound: "none",
+    });
+    expect(chime).not.toHaveBeenCalled();
+    expect(completionChime).toHaveBeenCalledTimes(1);
+  });
 });
