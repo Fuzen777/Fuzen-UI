@@ -36,7 +36,7 @@ describe("WhatsNewAboutRow / WhatsNewAboutCard", () => {
         onToggleAutoOpen={() => {}}
       />,
     );
-    expect(screen.getByText("Version 0.3.0")).toBeInTheDocument();
+    expect(screen.getByText("v0.3.0")).toBeInTheDocument();
     expect(screen.queryByRole("radiogroup", { name: "Automatic Updates" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Check Now" })).not.toBeInTheDocument();
   });
@@ -68,6 +68,7 @@ describe("WhatsNewAboutRow / WhatsNewAboutCard", () => {
       />,
     );
 
+    expect(screen.getByText("v0.3.0")).toBeInTheDocument();
     expect(screen.getByText("Portable")).toBeInTheDocument();
     expect(screen.getByText("Tsundoku v0.4.0 is available")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Download" })).toHaveAttribute("aria-checked", "true");
@@ -221,7 +222,7 @@ describe("WhatsNewAboutRow / WhatsNewAboutCard", () => {
         }}
       />,
     );
-    expect(screen.getByText("Downloading v0.1.3…")).toBeInTheDocument();
+    expect(screen.getAllByText("Downloading v0.1.3…")).toHaveLength(2);
 
     rerender(
       <WhatsNewAboutCard

@@ -42,10 +42,120 @@ export interface WhatsNewAboutRowProps {
   updater?: AboutUpdaterProps;
 }
 
+function renderHeaderStatus(updater: AboutUpdaterProps) {
+  const { snapshot } = updater;
+  const target = snapshot.targetVersion ? `v${snapshot.targetVersion.replace(/^v/i, "")}` : "";
+
+  if (snapshot.copyKind === "orphanedInstall") {
+    if (snapshot.phase === "checking") {
+      return (
+        <div className="fui-about-status" role="status">
+          <SvgIcon svg={ICONS.loader} className="fui-about-status-icon fui-spin" />
+          <span>Checking GitHub Releases…</span>
+        </div>
+      );
+    }
+    if (snapshot.phase === "downloading" || snapshot.phase === "applying") {
+      return (
+        <div className="fui-about-status" role="status">
+          <SvgIcon svg={ICONS.loader} className="fui-about-status-icon fui-spin" />
+          <span>{snapshot.phase === "applying" ? `Applying ${target}…` : `Downloading ${target}…`}</span>
+        </div>
+      );
+    }
+    return (
+      <div className="fui-about-status fui-about-status--warn" role="status">
+        <SvgIcon svg={ICONS.warning} className="fui-about-status-icon" />
+        <span>Windows registration missing</span>
+      </div>
+    );
+  }
+
+  if (!snapshot.canSelfUpdate) {
+    return (
+      <div className="fui-about-status fui-about-status--warn" role="status">
+        <SvgIcon svg={ICONS.warning} className="fui-about-status-icon" />
+        <span>Read-only copy</span>
+      </div>
+    );
+  }
+
+  if (snapshot.phase === "checking") {
+    return (
+      <div className="fui-about-status" role="status">
+        <SvgIcon svg={ICONS.loader} className="fui-about-status-icon fui-spin" />
+        <span>Checking GitHub Releases…</span>
+      </div>
+    );
+  }
+
+  if (snapshot.phase === "upToDate") {
+    const relTime = formatRelativeCheckTime(snapshot.lastCheckedAt);
+    return (
+      <div className="fui-about-status fui-about-status--ok" role="status">
+        <SvgIcon svg={ICONS.check} className="fui-about-status-icon" />
+        <span className="fui-tabular">
+          {relTime ? `Up to date (checked ${relTime.toLowerCase()})` : "Up to date"}
+        </span>
+      </div>
+    );
+  }
+
+  if (snapshot.phase === "available") {
+    return (
+      <div className="fui-about-status fui-about-status--avail" role="status">
+        <SvgIcon svg={ICONS.arrowUpCircle} className="fui-about-status-icon" />
+        <span className="fui-tabular">{target} available</span>
+      </div>
+    );
+  }
+
+  if (snapshot.phase === "downloading" || snapshot.phase === "applying") {
+    const pct =
+      snapshot.phase === "applying"
+        ? null
+        : getDownloadPercent(snapshot.downloadedBytes, snapshot.sizeBytes);
+    return (
+      <div className="fui-about-status" role="status">
+        <SvgIcon svg={ICONS.loader} className="fui-about-status-icon fui-spin" />
+        <span className="fui-tabular">
+          {snapshot.phase === "applying"
+            ? `Applying ${target}…`
+            : pct !== null
+              ? `Downloading ${target}… ${pct}%`
+              : `Downloading ${target}…`}
+        </span>
+      </div>
+    );
+  }
+
+  if (snapshot.phase === "ready") {
+    return (
+      <div className="fui-about-status fui-about-status--ok" role="status">
+        <SvgIcon svg={ICONS.check} className="fui-about-status-icon" />
+        <span className="fui-tabular">{target} ready to install</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="fui-about-status fui-about-status--err" role="status">
+      <SvgIcon svg={ICONS.warning} className="fui-about-status-icon" />
+      <span>Update failed</span>
+    </div>
+  );
+}
+
 function renderUpdateBanner(updater: AboutUpdaterProps, appName: string) {
   const { snapshot } = updater;
   const target = snapshot.targetVersion ? `v${snapshot.targetVersion.replace(/^v/i, "")}` : "";
   const effective = effectiveUpdateMode(snapshot.mode, snapshot.canSelfUpdate);
+
+  if (snapshot.phase === "checking" || snapshot.phase === "upToDate") {
+    if (snapshot.copyKind !== "orphanedInstall" && snapshot.canSelfUpdate) {
+      return null;
+    }
+  }
 
   if (snapshot.copyKind === "orphanedInstall") {
     if (
@@ -304,6 +414,8 @@ export function WhatsNewAboutRow({
     ? effectiveUpdateMode(updater.snapshot.mode, updater.snapshot.canSelfUpdate)
     : "notify";
 
+  const displayVersion = version.startsWith("v") || version.startsWith("V") ? version : `v${version}`;
+
   return (
     <div className="fui-about-card">
       <div className="fui-about-top">
@@ -316,13 +428,16 @@ export function WhatsNewAboutRow({
         <div className="fui-about-info">
           <div className="fui-about-name-row">
             <span className="fui-about-name">{appName}</span>
+            <span className="fui-about-badge fui-about-version-pill fui-mono">
+              {displayVersion}
+            </span>
             {badgeLabel && (
               <span className={`fui-about-badge fui-about-badge--${badgeTone ?? "installed"}`}>
                 {badgeLabel}
               </span>
             )}
           </div>
-          <div className="fui-about-version">Version {version}</div>
+          {updater && renderHeaderStatus(updater)}
         </div>
         <div className="fui-about-header-actions">
           <span className="fui-btn-wrap">

@@ -1,9 +1,5 @@
 import { useId, useState } from "react";
-import {
-  describeDataLocation,
-  describeDataMovePrompt,
-  type DataLocationState,
-} from "../core/dataLocation.js";
+import type { DataLocationState } from "../core/dataLocation.js";
 
 export interface DataLocationRowProps {
   state: DataLocationState;
@@ -11,18 +7,23 @@ export interface DataLocationRowProps {
   busy?: boolean;
   error?: string | null;
   onMoveData: (toLocal: boolean) => void | Promise<void>;
-  /** Optional custom confirmation callback; when omitted, an inline Restart & Move prompt is shown. */
+  /** Optional button action rendered beside the toggle (for example opening the active data folder). */
+  onOpenFolder?: () => void;
+  openFolderLabel?: string;
+  /** Optional custom confirmation callback; when omitted, Option B zero-jump inline confirm is used. */
   onRequestConfirm?: (toLocal: boolean, targetFolder: string) => Promise<boolean>;
   className?: string;
 }
 
-/** Standalone Option A Settings row for switching data storage between AppData and `<appRoot>\\data\\`. */
+/** Compact Option B Settings row with zero-jump inline confirmation for switching data location. */
 export function DataLocationRow({
   state,
   title = "Keep Data Beside App",
   busy = false,
   error = null,
   onMoveData,
+  onOpenFolder,
+  openFolderLabel = "Open Folder",
   onRequestConfirm,
   className,
 }: DataLocationRowProps) {
@@ -33,7 +34,16 @@ export function DataLocationRow({
   const readOnly = !state.canUseLocalData && !isLocal;
   const disabled = busy || readOnly;
   const nextToLocal = !isLocal;
-  const rootClass = className ? `fui-data-loc-card ${className}` : "fui-data-loc-card";
+  const confirming = confirmOpen && !onRequestConfirm && !readOnly;
+
+  const rootClass = [
+    "fui-data-loc-card",
+    confirming ? "fui-data-loc-card--confirming" : "",
+    className ?? "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   const tooltipText = readOnly
     ? (state.readOnlyReason ?? "App folder is not writable")
     : undefined;
@@ -46,7 +56,7 @@ export function DataLocationRow({
       });
       return;
     }
-    setConfirmOpen((prev) => !prev);
+    setConfirmOpen(true);
   };
 
   const switchBtn = (
@@ -68,10 +78,19 @@ export function DataLocationRow({
       <div className="fui-data-loc-row">
         <div className="fui-data-loc-copy">
           <div id={headingId} className="fui-about-toggle-title">
-            {title}
+            {confirming ? "Restart to Move Data?" : title}
           </div>
-          <div className="fui-about-toggle-desc">{describeDataLocation(state)}</div>
-          <span className="fui-data-loc-path fui-mono">{state.dataFolder}</span>
+          <div className="fui-about-toggle-desc">
+            {confirming ? (
+              <>
+                Moves to <span className="fui-data-loc-path-inline fui-mono">{state.otherDataFolder}</span>
+              </>
+            ) : (
+              <>
+                Current: <span className="fui-data-loc-path-inline fui-mono">{state.dataFolder}</span>
+              </>
+            )}
+          </div>
           {readOnly && (
             <div className="fui-data-loc-warning">
               {state.readOnlyReason ??
@@ -84,42 +103,51 @@ export function DataLocationRow({
             </div>
           )}
         </div>
-        {tooltipText ? (
-          <span className="fui-data-loc-switch-wrap" data-tooltip={tooltipText}>
-            {switchBtn}
-          </span>
-        ) : (
-          switchBtn
-        )}
-      </div>
 
-      {confirmOpen && !onRequestConfirm && (
-        <div className="fui-data-loc-confirm">
-          <div className="fui-data-loc-confirm-title">Restart to Move Data?</div>
-          <div className="fui-about-toggle-desc">{describeDataMovePrompt(nextToLocal)}</div>
-          <span className="fui-data-loc-path fui-mono">{state.otherDataFolder}</span>
-          <div className="fui-data-loc-confirm-actions">
-            <button
-              type="button"
-              className="fui-btn fui-btn-ghost fui-btn-sm"
-              onClick={() => setConfirmOpen(false)}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="fui-btn fui-btn-primary fui-btn-sm"
-              disabled={busy}
-              onClick={() => {
-                setConfirmOpen(false);
-                void onMoveData(nextToLocal);
-              }}
-            >
-              Restart &amp; Move
-            </button>
-          </div>
+        <div className="fui-data-loc-actions">
+          {confirming ? (
+            <>
+              <button
+                type="button"
+                className="fui-btn fui-btn-ghost fui-btn-sm"
+                onClick={() => setConfirmOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="fui-btn fui-btn-primary fui-btn-sm"
+                disabled={busy}
+                onClick={() => {
+                  setConfirmOpen(false);
+                  void onMoveData(nextToLocal);
+                }}
+              >
+                Restart &amp; Move
+              </button>
+            </>
+          ) : (
+            <>
+              {onOpenFolder && (
+                <button
+                  type="button"
+                  className="fui-btn fui-btn-secondary fui-btn-sm"
+                  onClick={onOpenFolder}
+                >
+                  {openFolderLabel}
+                </button>
+              )}
+              {tooltipText ? (
+                <span className="fui-data-loc-switch-wrap" data-tooltip={tooltipText}>
+                  {switchBtn}
+                </span>
+              ) : (
+                switchBtn
+              )}
+            </>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

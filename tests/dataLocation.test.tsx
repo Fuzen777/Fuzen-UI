@@ -16,9 +16,16 @@ function makeState(overrides: Partial<DataLocationState> = {}): DataLocationStat
 }
 
 describe("DataLocationRow (React)", () => {
-  it("toggles inline confirmation prompt and fires onMoveData on Restart & Move", () => {
+  it("uses Option B zero-jump inline confirm and optional Open Folder button", () => {
     const onMoveData = vi.fn();
-    render(<DataLocationRow state={makeState()} onMoveData={onMoveData} />);
+    const onOpenFolder = vi.fn();
+    render(
+      <DataLocationRow state={makeState()} onMoveData={onMoveData} onOpenFolder={onOpenFolder} />,
+    );
+
+    const openBtn = screen.getByRole("button", { name: "Open Folder" });
+    fireEvent.click(openBtn);
+    expect(onOpenFolder).toHaveBeenCalledOnce();
 
     const sw = screen.getByRole("switch", { name: "Keep Data Beside App" });
     expect(sw).toHaveAttribute("aria-checked", "false");
@@ -27,12 +34,14 @@ describe("DataLocationRow (React)", () => {
     fireEvent.click(sw);
     expect(screen.getByText("Restart to Move Data?")).toBeInTheDocument();
     expect(screen.getByText("D:\\Apps\\Fuzen\\Koma\\data")).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByText("Restart to Move Data?")).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Keep Data Beside App" })).toBeInTheDocument();
     expect(onMoveData).not.toHaveBeenCalled();
 
-    fireEvent.click(sw);
+    fireEvent.click(screen.getByRole("switch", { name: "Keep Data Beside App" }));
     fireEvent.click(screen.getByRole("button", { name: "Restart & Move" }));
     expect(onMoveData).toHaveBeenCalledWith(true);
   });
@@ -88,13 +97,21 @@ describe("DataLocationRow (React)", () => {
 });
 
 describe("createDataLocationRow (Vanilla)", () => {
-  it("renders inline confirm flow and updates state cleanly", () => {
+  it("renders Option B zero-jump inline confirm and Open Folder button", () => {
     const onMoveData = vi.fn();
+    const onOpenFolder = vi.fn();
     const handle = createDataLocationRow({
       state: makeState(),
       onMoveData,
+      onOpenFolder,
     });
     document.body.appendChild(handle.element);
+
+    const openBtn = Array.from(handle.element.querySelectorAll("button")).find(
+      (b) => b.textContent === "Open Folder",
+    )!;
+    openBtn.click();
+    expect(onOpenFolder).toHaveBeenCalledOnce();
 
     const sw = handle.element.querySelector<HTMLButtonElement>('[role="switch"]')!;
     expect(sw.getAttribute("aria-checked")).toBe("false");
@@ -102,9 +119,11 @@ describe("createDataLocationRow (Vanilla)", () => {
 
     sw.click();
     expect(handle.element.textContent).toContain("Restart to Move Data?");
+    expect(handle.element.querySelector('[role="switch"]')).toBeNull();
 
-    const buttons = Array.from(handle.element.querySelectorAll("button"));
-    const moveBtn = buttons.find((b) => b.textContent === "Restart & Move")!;
+    const moveBtn = Array.from(handle.element.querySelectorAll("button")).find(
+      (b) => b.textContent === "Restart & Move",
+    )!;
     moveBtn.click();
     expect(onMoveData).toHaveBeenCalledWith(true);
 

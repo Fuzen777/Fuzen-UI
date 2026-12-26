@@ -1,8 +1,4 @@
-import {
-  describeDataLocation,
-  describeDataMovePrompt,
-  type DataLocationState,
-} from "../core/dataLocation.js";
+import type { DataLocationState } from "../core/dataLocation.js";
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -21,6 +17,8 @@ export interface VanillaDataLocationOptions {
   busy?: boolean;
   error?: string | null;
   onMoveData: (toLocal: boolean) => void | Promise<void>;
+  onOpenFolder?: () => void;
+  openFolderLabel?: string;
   onRequestConfirm?: (toLocal: boolean, targetFolder: string) => Promise<boolean>;
   className?: string;
 }
@@ -31,7 +29,7 @@ export interface VanillaDataLocationHandle {
   destroy: () => void;
 }
 
-/** Standalone Option A vanilla DOM Settings row for switching data between AppData and `<appRoot>\\data\\`. */
+/** Compact Option B vanilla DOM Settings row with zero-jump inline confirmation. */
 export function createDataLocationRow(
   initial: VanillaDataLocationOptions,
 ): VanillaDataLocationHandle {
@@ -41,24 +39,44 @@ export function createDataLocationRow(
   const root = el("div", "fui-data-loc-card");
 
   const render = () => {
-    root.className = opts.className ? `fui-data-loc-card ${opts.className}` : "fui-data-loc-card";
-    root.innerHTML = "";
-
     const isLocal = opts.state.dataLocation === "local";
     const readOnly = !opts.state.canUseLocalData && !isLocal;
     const disabled = Boolean(opts.busy) || readOnly;
     const nextToLocal = !isLocal;
+    const confirming = confirmOpen && !opts.onRequestConfirm && !readOnly;
+
+    root.className = [
+      "fui-data-loc-card",
+      confirming ? "fui-data-loc-card--confirming" : "",
+      opts.className ?? "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    root.innerHTML = "";
 
     const row = el("div", "fui-data-loc-row");
     const copy = el("div", "fui-data-loc-copy");
 
-    const heading = el("div", "fui-about-toggle-title", opts.title ?? "Keep Data Beside App");
-    heading.id = headingId;
-    copy.append(
-      heading,
-      el("div", "fui-about-toggle-desc", describeDataLocation(opts.state)),
-      el("span", "fui-data-loc-path fui-mono", opts.state.dataFolder),
+    const heading = el(
+      "div",
+      "fui-about-toggle-title",
+      confirming ? "Restart to Move Data?" : (opts.title ?? "Keep Data Beside App"),
     );
+    heading.id = headingId;
+
+    const desc = el("div", "fui-about-toggle-desc");
+    if (confirming) {
+      desc.append(
+        document.createTextNode("Moves to "),
+        el("span", "fui-data-loc-path-inline fui-mono", opts.state.otherDataFolder),
+      );
+    } else {
+      desc.append(
+        document.createTextNode("Current: "),
+        el("span", "fui-data-loc-path-inline fui-mono", opts.state.dataFolder),
+      );
+    }
+    copy.append(heading, desc);
 
     if (readOnly) {
       copy.appendChild(
@@ -76,48 +94,8 @@ export function createDataLocationRow(
       copy.appendChild(err);
     }
 
-    const sw = el("button", "fui-switch");
-    sw.type = "button";
-    sw.setAttribute("role", "switch");
-    sw.setAttribute("aria-checked", String(isLocal));
-    sw.setAttribute("aria-labelledby", headingId);
-    sw.disabled = disabled;
-    sw.appendChild(el("span", "fui-switch-thumb"));
-    sw.addEventListener("click", () => {
-      if (disabled) return;
-      if (opts.onRequestConfirm) {
-        void opts.onRequestConfirm(nextToLocal, opts.state.otherDataFolder).then((confirmed) => {
-          if (confirmed) void opts.onMoveData(nextToLocal);
-        });
-        return;
-      }
-      confirmOpen = !confirmOpen;
-      render();
-    });
-
-    row.appendChild(copy);
-    if (readOnly) {
-      const wrap = el("span", "fui-data-loc-switch-wrap");
-      wrap.setAttribute(
-        "data-tooltip",
-        opts.state.readOnlyReason ?? "App folder is not writable",
-      );
-      wrap.appendChild(sw);
-      row.appendChild(wrap);
-    } else {
-      row.appendChild(sw);
-    }
-
-    root.appendChild(row);
-
-    if (confirmOpen && !opts.onRequestConfirm) {
-      const confirmBox = el("div", "fui-data-loc-confirm");
-      confirmBox.append(
-        el("div", "fui-data-loc-confirm-title", "Restart to Move Data?"),
-        el("div", "fui-about-toggle-desc", describeDataMovePrompt(nextToLocal)),
-        el("span", "fui-data-loc-path fui-mono", opts.state.otherDataFolder),
-      );
-      const actions = el("div", "fui-data-loc-confirm-actions");
+    const actions = el("div", "fui-data-loc-actions");
+    if (confirming) {
       const cancelBtn = el("button", "fui-btn fui-btn-ghost fui-btn-sm", "Cancel");
       cancelBtn.type = "button";
       cancelBtn.addEventListener("click", () => {
@@ -133,9 +111,52 @@ export function createDataLocationRow(
         void opts.onMoveData(nextToLocal);
       });
       actions.append(cancelBtn, moveBtn);
-      confirmBox.appendChild(actions);
-      root.appendChild(confirmBox);
+    } else {
+      if (opts.onOpenFolder) {
+        const openBtn = el(
+          "button",
+          "fui-btn fui-btn-secondary fui-btn-sm",
+          opts.openFolderLabel ?? "Open Folder",
+        );
+        openBtn.type = "button";
+        openBtn.addEventListener("click", () => opts.onOpenFolder?.());
+        actions.appendChild(openBtn);
+      }
+
+      const sw = el("button", "fui-switch");
+      sw.type = "button";
+      sw.setAttribute("role", "switch");
+      sw.setAttribute("aria-checked", String(isLocal));
+      sw.setAttribute("aria-labelledby", headingId);
+      sw.disabled = disabled;
+      sw.appendChild(el("span", "fui-switch-thumb"));
+      sw.addEventListener("click", () => {
+        if (disabled) return;
+        if (opts.onRequestConfirm) {
+          void opts.onRequestConfirm(nextToLocal, opts.state.otherDataFolder).then((confirmed) => {
+            if (confirmed) void opts.onMoveData(nextToLocal);
+          });
+          return;
+        }
+        confirmOpen = true;
+        render();
+      });
+
+      if (readOnly) {
+        const wrap = el("span", "fui-data-loc-switch-wrap");
+        wrap.setAttribute(
+          "data-tooltip",
+          opts.state.readOnlyReason ?? "App folder is not writable",
+        );
+        wrap.appendChild(sw);
+        actions.appendChild(wrap);
+      } else {
+        actions.appendChild(sw);
+      }
     }
+
+    row.append(copy, actions);
+    root.appendChild(row);
   };
 
   render();

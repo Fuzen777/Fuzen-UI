@@ -930,13 +930,143 @@ export interface VanillaAboutRowOptions {
   updater?: VanillaAboutUpdaterOptions;
 }
 
+function createVanillaHeaderStatus(updater: VanillaAboutUpdaterOptions): HTMLDivElement {
+  const { snapshot } = updater;
+  const target = snapshot.targetVersion ? `v${snapshot.targetVersion.replace(/^v/i, "")}` : "";
+
+  if (snapshot.copyKind === "orphanedInstall") {
+    if (snapshot.phase === "checking") {
+      const row = el("div", "fui-about-status");
+      row.setAttribute("role", "status");
+      row.append(
+        svgIcon(ICONS.loader, "fui-about-status-icon fui-spin"),
+        el("span", undefined, "Checking GitHub Releases…"),
+      );
+      return row;
+    }
+    if (snapshot.phase === "downloading" || snapshot.phase === "applying") {
+      const row = el("div", "fui-about-status");
+      row.setAttribute("role", "status");
+      row.append(
+        svgIcon(ICONS.loader, "fui-about-status-icon fui-spin"),
+        el(
+          "span",
+          undefined,
+          snapshot.phase === "applying" ? `Applying ${target}…` : `Downloading ${target}…`,
+        ),
+      );
+      return row;
+    }
+    const row = el("div", "fui-about-status fui-about-status--warn");
+    row.setAttribute("role", "status");
+    row.append(
+      svgIcon(ICONS.warning, "fui-about-status-icon"),
+      el("span", undefined, "Windows registration missing"),
+    );
+    return row;
+  }
+
+  if (!snapshot.canSelfUpdate) {
+    const row = el("div", "fui-about-status fui-about-status--warn");
+    row.setAttribute("role", "status");
+    row.append(
+      svgIcon(ICONS.warning, "fui-about-status-icon"),
+      el("span", undefined, "Read-only copy"),
+    );
+    return row;
+  }
+
+  if (snapshot.phase === "checking") {
+    const row = el("div", "fui-about-status");
+    row.setAttribute("role", "status");
+    row.append(
+      svgIcon(ICONS.loader, "fui-about-status-icon fui-spin"),
+      el("span", undefined, "Checking GitHub Releases…"),
+    );
+    return row;
+  }
+
+  if (snapshot.phase === "upToDate") {
+    const relTime = formatRelativeCheckTime(snapshot.lastCheckedAt);
+    const row = el("div", "fui-about-status fui-about-status--ok");
+    row.setAttribute("role", "status");
+    row.append(
+      svgIcon(ICONS.check, "fui-about-status-icon"),
+      el(
+        "span",
+        "fui-tabular",
+        relTime ? `Up to date (checked ${relTime.toLowerCase()})` : "Up to date",
+      ),
+    );
+    return row;
+  }
+
+  if (snapshot.phase === "available") {
+    const row = el("div", "fui-about-status fui-about-status--avail");
+    row.setAttribute("role", "status");
+    row.append(
+      svgIcon(ICONS.arrowUpCircle, "fui-about-status-icon"),
+      el("span", "fui-tabular", `${target} available`),
+    );
+    return row;
+  }
+
+  if (snapshot.phase === "downloading" || snapshot.phase === "applying") {
+    const pct =
+      snapshot.phase === "applying"
+        ? null
+        : getDownloadPercent(snapshot.downloadedBytes, snapshot.sizeBytes);
+    const row = el("div", "fui-about-status");
+    row.setAttribute("role", "status");
+    row.append(
+      svgIcon(ICONS.loader, "fui-about-status-icon fui-spin"),
+      el(
+        "span",
+        "fui-tabular",
+        snapshot.phase === "applying"
+          ? `Applying ${target}…`
+          : pct !== null
+            ? `Downloading ${target}… ${pct}%`
+            : `Downloading ${target}…`,
+      ),
+    );
+    return row;
+  }
+
+  if (snapshot.phase === "ready") {
+    const row = el("div", "fui-about-status fui-about-status--ok");
+    row.setAttribute("role", "status");
+    row.append(
+      svgIcon(ICONS.check, "fui-about-status-icon"),
+      el("span", "fui-tabular", `${target} ready to install`),
+    );
+    return row;
+  }
+
+  const row = el("div", "fui-about-status fui-about-status--err");
+  row.setAttribute("role", "status");
+  row.append(
+    svgIcon(ICONS.warning, "fui-about-status-icon"),
+    el("span", undefined, "Update failed"),
+  );
+  return row;
+}
+
 function createVanillaUpdateBanner(
   updater: VanillaAboutUpdaterOptions,
   appName: string,
-): HTMLDivElement {
+): HTMLDivElement | null {
   const { snapshot } = updater;
   const target = snapshot.targetVersion ? `v${snapshot.targetVersion.replace(/^v/i, "")}` : "";
   const effective = effectiveUpdateMode(snapshot.mode, snapshot.canSelfUpdate);
+
+  if (
+    (snapshot.phase === "checking" || snapshot.phase === "upToDate") &&
+    snapshot.copyKind !== "orphanedInstall" &&
+    snapshot.canSelfUpdate
+  ) {
+    return null;
+  }
 
   if (snapshot.copyKind === "orphanedInstall") {
     if (
@@ -1150,7 +1280,14 @@ export function createWhatsNewAboutRow(opts: VanillaAboutRowOptions): HTMLDivEle
 
   const info = el("div", "fui-about-info");
   const nameRow = el("div", "fui-about-name-row");
-  nameRow.appendChild(el("span", "fui-about-name", opts.appName));
+  const displayVersion =
+    opts.version.startsWith("v") || opts.version.startsWith("V")
+      ? opts.version
+      : `v${opts.version}`;
+  nameRow.append(
+    el("span", "fui-about-name", opts.appName),
+    el("span", "fui-about-badge fui-about-version-pill fui-mono", displayVersion),
+  );
   if (opts.updater) {
     const copyKind = opts.updater.snapshot.copyKind;
     const isOrphaned = copyKind === "orphanedInstall";
@@ -1162,7 +1299,10 @@ export function createWhatsNewAboutRow(opts: VanillaAboutRowOptions): HTMLDivEle
         : COPY_KIND_LABELS[copyKind];
     nameRow.appendChild(el("span", `fui-about-badge fui-about-badge--${badgeTone}`, badgeLabel));
   }
-  info.append(nameRow, el("div", "fui-about-version", `Version ${opts.version}`));
+  info.appendChild(nameRow);
+  if (opts.updater) {
+    info.appendChild(createVanillaHeaderStatus(opts.updater));
+  }
 
   const headerActions = el("div", "fui-about-header-actions");
   const btnWrap = el("span", "fui-btn-wrap");
@@ -1198,7 +1338,8 @@ export function createWhatsNewAboutRow(opts: VanillaAboutRowOptions): HTMLDivEle
   card.appendChild(top);
 
   if (opts.updater) {
-    card.appendChild(createVanillaUpdateBanner(opts.updater, opts.appName));
+    const banner = createVanillaUpdateBanner(opts.updater, opts.appName);
+    if (banner) card.appendChild(banner);
   }
 
   const toggleRow = el("div", "fui-about-toggle-row");
