@@ -3,6 +3,8 @@ dist/
 *.tgz
 .vite/
 coverage/
+test-results/
+playwright-report/
 .DS_Store
 Thumbs.db
 # Rust build output, Tauri's generated files, and this PC's Cargo settings.

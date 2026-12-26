@@ -2,6 +2,12 @@
 
 All notable changes to `@fuzen/ui` follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.8.1 · 2026-12-26
+
+### Fixed
+
+- **Full Changelog Scrolling** - What's New now scrolls smoothly all the way to the last entry in both React and plain JavaScript apps when many releases are listed.
+
 ## 0.8.0 · 2026-12-26
 
 ### Features

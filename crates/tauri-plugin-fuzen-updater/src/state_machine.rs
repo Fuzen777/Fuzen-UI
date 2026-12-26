@@ -226,7 +226,7 @@ pub fn apply_staged_on_startup(
     let Some(app_root) = exe_path.parent() else {
         return false;
     };
-    if apply_artifact_sync(
+    apply_artifact_sync(
         updates_dir,
         app_root,
         exe_path,
@@ -239,10 +239,6 @@ pub fn apply_staged_on_startup(
         WindowRestoreMode::Normal,
     )
     .is_ok()
-    {
-        return true;
-    }
-    false
 }
 
 impl UpdaterState {

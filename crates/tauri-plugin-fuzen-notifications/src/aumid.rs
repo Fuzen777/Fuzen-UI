@@ -475,7 +475,10 @@ mod tests {
         ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        dir
+        // Resolve Windows 8.3 short names (e.g. `RUNNER~1` on CI) so paths match shell link readback.
+        fs::canonicalize(&dir)
+            .map(|resolved| PathBuf::from(clean_windows_path(&resolved)))
+            .unwrap_or(dir)
     }
 
     #[test]

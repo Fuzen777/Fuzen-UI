@@ -201,6 +201,10 @@
   scrollbar-color: var(--fui-border) transparent;
 }
 
+.fui-modal-body > * {
+  flex-shrink: 0;
+}
+
 .fui-modal-body::-webkit-scrollbar {
   width: 4px;
   height: 4px;
@@ -913,6 +917,7 @@
 
 /* Major release Recap drawer (Option C + C2 Surface Mini-Cards, expanded by default) */
 .fui-recap-drawer {
+  flex-shrink: 0;
   border-radius: 10px;
   border: 1px solid var(--fui-border);
   background: color-mix(in srgb, var(--fui-control) 42%, var(--fui-surface));
@@ -1165,6 +1170,7 @@
 
 /* Version accordion */
 .fui-accordion {
+  flex-shrink: 0;
   border-radius: 12px;
   border: 1px solid var(--fui-border);
   background: color-mix(in srgb, var(--fui-control) 28%, var(--fui-surface));
