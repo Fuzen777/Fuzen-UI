@@ -13,6 +13,10 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use tokio::task::AbortHandle;
 
+use fuzen_launch::meta::{
+    DataLocationKind, migrate_legacy_portable_markers, read_meta, switch_orphaned_to_portable,
+};
+
 use crate::copy_kind::evaluate_capability;
 use crate::failed_versions::{
     clear_failed, clear_last_result, is_failed, read_last_result, record_failed, write_last_result,
@@ -24,7 +28,7 @@ use crate::portable_swap::{
 };
 use crate::restore_window::{
     UPDATED_ARG_PREFIX, WAIT_PID_ARG_PREFIX, capture_window_restore_mode, launch_nsis_installer,
-    should_defer_whats_new,
+    launch_nsis_installer_interactive, should_defer_whats_new,
 };
 use crate::staging::{
     StagedMetadata, artifact_path, clear_staged, compare_versions, load_valid_staged,
@@ -187,7 +191,7 @@ fn now_rfc3339() -> String {
 fn source_label_for(copy_kind: CopyKind) -> &'static str {
     match copy_kind {
         CopyKind::Portable => "Signed Portable Zip",
-        CopyKind::Installed => "Signed Installer",
+        CopyKind::Installed | CopyKind::OrphanedInstall => "Signed Installer",
         CopyKind::Other => "GitHub Release",
     }
 }
@@ -218,6 +222,14 @@ pub fn resolve_updates_dir<R: Runtime>(
         return dir.to_path_buf();
     }
     if copy_kind == CopyKind::Portable {
+        return app_root.join("data").join("updates");
+    }
+    if read_meta(app_root)
+        .ok()
+        .flatten()
+        .and_then(|meta| meta.data_location)
+        == Some(DataLocationKind::Local)
+    {
         return app_root.join("data").join("updates");
     }
     app.path()
@@ -266,6 +278,7 @@ impl UpdaterState {
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_else(|| PathBuf::from("."));
+        let _ = migrate_legacy_portable_markers(&app_root);
         let has_updater_config = app.config().plugins.0.contains_key("updater");
         let (copy_kind, can_self_update, blocked_reason) =
             evaluate_capability(&app_root, &config.portable_markers, has_updater_config);
@@ -922,6 +935,189 @@ fn apply_artifact_sync(
         UpdaterError::Io(err)
     })?;
     Ok(())
+}
+
+/// Converts an orphaned installation to `Portable` in place by writing `.meta.json` and
+/// removing the orphaned `uninstall.exe`, then re-evaluates self-update capability.
+pub async fn switch_to_portable<R: Runtime>(app: &AppHandle<R>) -> Result<UpdaterSnapshot, String> {
+    let state = app
+        .try_state::<UpdaterState>()
+        .ok_or_else(|| "Updater plugin is not initialized.".to_owned())?;
+
+    switch_orphaned_to_portable(&state.app_root)
+        .map_err(|err| format!("Couldn't switch to portable mode: {err}"))?;
+
+    let (copy_kind, can_self_update, blocked_reason) = evaluate_capability(
+        &state.app_root,
+        &state.config.portable_markers,
+        state.has_updater_config,
+    );
+    let snap = {
+        let mut inner = lock(&state.inner);
+        inner.pending_update = None;
+        inner.snapshot.copy_kind = copy_kind;
+        inner.snapshot.can_self_update = can_self_update;
+        inner.snapshot.blocked_reason = blocked_reason;
+        inner.snapshot.mode = inner.snapshot.mode.effective(can_self_update);
+        inner.snapshot.source_label = Some(source_label_for(copy_kind).to_owned());
+        inner.snapshot.phase = UpdaterPhase::UpToDate;
+        inner.snapshot.error_message = None;
+        inner.snapshot.error_detail = None;
+        inner.snapshot.clone()
+    };
+    emit_state(app, &snap);
+    Ok(snap)
+}
+
+/// Downloads the latest signed NSIS installer (ignoring whether the remote version matches the
+/// running version), launches it interactively without `/S` or `/P`, and exits the app so the
+/// user can repair Windows registration and shortcuts.
+pub async fn repair_installation<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
+    let state = app
+        .try_state::<UpdaterState>()
+        .ok_or_else(|| "Updater plugin is not initialized.".to_owned())?;
+
+    if !state.has_updater_config {
+        return Err("This build does not have an update endpoint configured.".to_owned());
+    }
+    ensure_updater_plugin_registered(app, &state)?;
+
+    let checking_snap = {
+        let mut inner = lock(&state.inner);
+        if matches!(
+            inner.snapshot.phase,
+            UpdaterPhase::Checking | UpdaterPhase::Downloading | UpdaterPhase::Applying
+        ) {
+            return Ok(());
+        }
+        inner.snapshot.phase = UpdaterPhase::Checking;
+        inner.snapshot.error_message = None;
+        inner.snapshot.error_detail = None;
+        inner.snapshot.clone()
+    };
+    emit_state(app, &checking_snap);
+
+    let mut builder = app
+        .updater_builder()
+        .timeout(CHECK_TIMEOUT)
+        .version_comparator(|_, _| true);
+    if let Some((name, value)) = &state.config.auth_header {
+        builder = builder
+            .header(name.as_str(), value.as_str())
+            .map_err(|e| e.to_string())?;
+    }
+    let check_result = match builder.build() {
+        Ok(updater) => updater.check().await.map_err(|e| e.to_string()),
+        Err(error) => Err(error.to_string()),
+    };
+
+    let update = match check_result {
+        Ok(Some(update)) => update,
+        Ok(None) => {
+            return fail_repair(
+                app,
+                &state,
+                "No installer was published in the latest release.".to_owned(),
+            );
+        }
+        Err(detail) => return fail_repair(app, &state, detail),
+    };
+
+    let dl_start = {
+        let mut inner = lock(&state.inner);
+        inner.snapshot.phase = UpdaterPhase::Downloading;
+        inner.snapshot.target_version = Some(update.version.clone());
+        inner.snapshot.downloaded_bytes = 0;
+        inner.snapshot.size_bytes = None;
+        inner.snapshot.error_message = None;
+        inner.snapshot.error_detail = None;
+        inner.snapshot.clone()
+    };
+    emit_state(app, &dl_start);
+
+    let progress_app = app.clone();
+    let join = tauri::async_runtime::spawn(async move {
+        let mut received: u64 = 0;
+        let mut last_emit: u64 = 0;
+        update
+            .download(
+                |chunk_len, total| {
+                    received = received.saturating_add(chunk_len as u64);
+                    if received.saturating_sub(last_emit) >= 64 * 1024 || total == Some(received) {
+                        last_emit = received;
+                        if let Some(st) = progress_app.try_state::<UpdaterState>() {
+                            let snap = {
+                                let mut inner = lock(&st.inner);
+                                inner.snapshot.downloaded_bytes = received;
+                                inner.snapshot.size_bytes = total;
+                                inner.snapshot.clone()
+                            };
+                            emit_state(&progress_app, &snap);
+                        }
+                    }
+                },
+                || {},
+            )
+            .await
+    });
+
+    {
+        let mut inner = lock(&state.inner);
+        inner.download_abort = Some(join.inner().abort_handle());
+    }
+    let join_res = join.await;
+    {
+        let mut inner = lock(&state.inner);
+        inner.download_abort = None;
+    }
+
+    let bytes = match join_res {
+        Ok(Ok(bytes)) => bytes,
+        Ok(Err(err)) => return fail_repair(app, &state, err.to_string()),
+        Err(tauri::Error::JoinError(err)) if err.is_cancelled() => return Ok(()),
+        Err(err) => return fail_repair(app, &state, err.to_string()),
+    };
+
+    if let Err(err) = std::fs::create_dir_all(&state.updates_dir) {
+        return fail_repair(app, &state, err.to_string());
+    }
+    let installer_path = state.updates_dir.join("repair-installer.exe");
+    if let Err(err) = std::fs::write(&installer_path, &bytes) {
+        return fail_repair(app, &state, err.to_string());
+    }
+
+    let applying_snap = {
+        let mut inner = lock(&state.inner);
+        inner.snapshot.phase = UpdaterPhase::Applying;
+        inner.snapshot.clone()
+    };
+    emit_state(app, &applying_snap);
+
+    if let Some(on_exit) = &state.config.on_before_exit {
+        on_exit();
+    }
+    if let Err(err) = launch_nsis_installer_interactive(&installer_path) {
+        return fail_repair(app, &state, err.to_string());
+    }
+    app.exit(0);
+    Ok(())
+}
+
+fn fail_repair<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &UpdaterState,
+    detail: String,
+) -> Result<(), String> {
+    let snap = {
+        let mut inner = lock(&state.inner);
+        inner.snapshot.phase = UpdaterPhase::Failed;
+        inner.snapshot.error_message =
+            Some("Couldn't download the installer to repair this installation.".to_owned());
+        inner.snapshot.error_detail = Some(detail.clone());
+        inner.snapshot.clone()
+    };
+    emit_state(app, &snap);
+    Err(detail)
 }
 
 #[cfg(test)]

@@ -10,4 +10,6 @@ permissions = [
   "allow-cancel-download",
   "allow-apply-update",
   "allow-consume-last-result",
+  "allow-switch-to-portable",
+  "allow-repair-installation",
 ]

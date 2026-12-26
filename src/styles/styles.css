@@ -3879,3 +3879,87 @@
 .fui-menu[data-fui-menu-density="compact"] .fui-menu-heading {
   padding: 3px 8px;
 }
+
+/* Standalone Data Location Switcher (Option A) */
+.fui-data-loc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--fui-surface);
+  border: 1px solid var(--fui-border-soft);
+}
+
+.fui-data-loc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.fui-data-loc-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fui-data-loc-path {
+  display: inline-block;
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--fui-fg-muted);
+  background: var(--fui-control);
+  border: 1px solid var(--fui-border-soft);
+  overflow-wrap: anywhere;
+}
+
+.fui-data-loc-warning {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--fui-warning);
+}
+
+.fui-data-loc-error {
+  margin-top: 6px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  color: var(--fui-error);
+  background: var(--fui-error-soft);
+  border: 1px solid color-mix(in srgb, var(--fui-error) 34%, transparent);
+}
+
+.fui-data-loc-switch-wrap {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.fui-data-loc-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--fui-control);
+  border: 1px solid var(--fui-border);
+}
+
+.fui-data-loc-confirm-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fui-fg);
+}
+
+.fui-data-loc-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+}

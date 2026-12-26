@@ -51,6 +51,42 @@ describe("vanilla updater components", () => {
     expect(onChangeMode).toHaveBeenCalledWith("manual");
   });
 
+  it("renders orphaned install recovery actions in vanilla about card", () => {
+    const onSwitchToPortable = vi.fn();
+    const onRepairInstallation = vi.fn();
+    const card = createWhatsNewAboutCard({
+      appName: "Kagen",
+      version: "0.1.3",
+      autoOpen: true,
+      onOpenWhatsNew: () => {},
+      onToggleAutoOpen: () => {},
+      updater: {
+        snapshot: sampleSnapshot({
+          copyKind: "orphanedInstall",
+          canSelfUpdate: false,
+          phase: "upToDate",
+        }),
+        onCheckNow: () => {},
+        onViewUpdate: () => {},
+        onDownloadAndInstall: () => {},
+        onCancelDownload: () => {},
+        onRestartToUpdate: () => {},
+        onRetry: () => {},
+        onSwitchToPortable,
+        onRepairInstallation,
+        onChangeMode: () => {},
+      },
+    });
+
+    expect(card.textContent).toContain("Repair Needed");
+    expect(card.textContent).toContain("Installation registration is missing.");
+    const buttons = Array.from(card.querySelectorAll("button"));
+    buttons.find((b) => b.textContent === "Switch to Portable")?.click();
+    buttons.find((b) => b.textContent === "Repair Install")?.click();
+    expect(onSwitchToPortable).toHaveBeenCalledOnce();
+    expect(onRepairInstallation).toHaveBeenCalledOnce();
+  });
+
   it("updates vanilla TitleBarUpdateButton across phases", () => {
     const onClick = vi.fn();
     const handle = createTitleBarUpdateButton({

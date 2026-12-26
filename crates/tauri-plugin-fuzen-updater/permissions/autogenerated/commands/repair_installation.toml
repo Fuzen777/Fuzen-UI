@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-repair-installation"
+description = "Enables the repair_installation command without any pre-configured scope."
+commands.allow = ["repair_installation"]
+
+[[permission]]
+identifier = "deny-repair-installation"
+description = "Denies the repair_installation command without any pre-configured scope."
+commands.deny = ["repair_installation"]

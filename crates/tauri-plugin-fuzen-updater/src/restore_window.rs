@@ -211,6 +211,12 @@ pub fn launch_nsis_installer(
     cmd.spawn().map(|_| ())
 }
 
+/// Launches the verified NSIS installer interactively (no `/S` or `/P`) so the user can choose
+/// the target folder and re-register Windows Uninstall metadata and shortcuts.
+pub fn launch_nsis_installer_interactive(installer_path: &Path) -> std::io::Result<()> {
+    Command::new(installer_path).spawn().map(|_| ())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -16,6 +16,11 @@ export {
   type VanillaTitleBarUpdateHandle,
 } from "./updater.js";
 export {
+  createDataLocationRow,
+  type VanillaDataLocationOptions,
+  type VanillaDataLocationHandle,
+} from "./dataLocation.js";
+export {
   createToastHost,
   createNotificationHistoryDrawer,
   type VanillaToastHostOptions,

@@ -914,6 +914,8 @@ export interface VanillaAboutUpdaterOptions {
   onRestartToUpdate: () => void;
   onRetry: () => void;
   onOpenReleasePage?: () => void;
+  onSwitchToPortable?: () => void | Promise<void>;
+  onRepairInstallation?: () => void | Promise<void>;
   onChangeMode: (mode: UpdateMode) => void;
 }
 
@@ -936,7 +938,49 @@ function createVanillaUpdateBanner(
   const target = snapshot.targetVersion ? `v${snapshot.targetVersion.replace(/^v/i, "")}` : "";
   const effective = effectiveUpdateMode(snapshot.mode, snapshot.canSelfUpdate);
 
-  if (!snapshot.canSelfUpdate) {
+  if (snapshot.copyKind === "orphanedInstall") {
+    if (
+      snapshot.phase !== "checking" &&
+      snapshot.phase !== "downloading" &&
+      snapshot.phase !== "applying" &&
+      snapshot.phase !== "failed"
+    ) {
+      const banner = el("div", "fui-update-banner fui-update-banner--readonly");
+      banner.setAttribute("role", "status");
+      const copy = el("div", "fui-update-banner-copy");
+      copy.appendChild(
+        el("div", "fui-update-banner-title", "Installation registration is missing."),
+      );
+      copy.appendChild(
+        el(
+          "div",
+          "fui-update-banner-detail",
+          snapshot.blockedReason ??
+            "This folder has an uninstaller, but Windows no longer lists it as installed (for example after reinstalling Windows or moving the folder).",
+        ),
+      );
+      const actions = el("div", "fui-update-banner-actions");
+      if (updater.onSwitchToPortable) {
+        const switchBtn = el("button", "fui-btn fui-btn-secondary fui-btn-sm", "Switch to Portable");
+        switchBtn.type = "button";
+        switchBtn.setAttribute("data-tooltip", "Updates this folder in place without reinstalling");
+        switchBtn.addEventListener("click", () => void updater.onSwitchToPortable?.());
+        actions.appendChild(switchBtn);
+      }
+      if (updater.onRepairInstallation) {
+        const repairBtn = el("button", "fui-btn fui-btn-primary fui-btn-sm", "Repair Install");
+        repairBtn.type = "button";
+        repairBtn.setAttribute(
+          "data-tooltip",
+          "Downloads and opens the verified installer so Windows re-registers this app",
+        );
+        repairBtn.addEventListener("click", () => void updater.onRepairInstallation?.());
+        actions.appendChild(repairBtn);
+      }
+      banner.append(svgIcon(ICONS.warning, "fui-update-banner-icon"), copy, actions);
+      return banner;
+    }
+  } else if (!snapshot.canSelfUpdate) {
     const banner = el("div", "fui-update-banner fui-update-banner--readonly");
     banner.setAttribute("role", "status");
     const copy = el("div", "fui-update-banner-copy");
@@ -1071,10 +1115,25 @@ function createVanillaUpdateBanner(
   if (snapshot.errorDetail) {
     copy.appendChild(el("div", "fui-update-banner-detail fui-mono", snapshot.errorDetail));
   }
+  const actions = el("div", "fui-update-banner-actions");
+  if (snapshot.copyKind === "orphanedInstall" && updater.onSwitchToPortable) {
+    const switchBtn = el("button", "fui-btn fui-btn-secondary fui-btn-sm", "Switch to Portable");
+    switchBtn.type = "button";
+    switchBtn.setAttribute("data-tooltip", "Updates this folder in place without reinstalling");
+    switchBtn.addEventListener("click", () => void updater.onSwitchToPortable?.());
+    actions.appendChild(switchBtn);
+  }
   const retryBtn = el("button", "fui-btn fui-btn-secondary fui-btn-sm", "Retry");
   retryBtn.type = "button";
-  retryBtn.addEventListener("click", () => updater.onRetry());
-  banner.append(svgIcon(ICONS.warning, "fui-update-banner-icon"), copy, retryBtn);
+  retryBtn.addEventListener("click", () => {
+    if (snapshot.copyKind === "orphanedInstall" && updater.onRepairInstallation) {
+      void updater.onRepairInstallation();
+    } else {
+      updater.onRetry();
+    }
+  });
+  actions.appendChild(retryBtn);
+  banner.append(svgIcon(ICONS.warning, "fui-update-banner-icon"), copy, actions);
   return banner;
 }
 
@@ -1093,10 +1152,14 @@ export function createWhatsNewAboutRow(opts: VanillaAboutRowOptions): HTMLDivEle
   const nameRow = el("div", "fui-about-name-row");
   nameRow.appendChild(el("span", "fui-about-name", opts.appName));
   if (opts.updater) {
-    const badgeTone = !opts.updater.snapshot.canSelfUpdate ? "readonly" : opts.updater.snapshot.copyKind;
-    const badgeLabel = !opts.updater.snapshot.canSelfUpdate
-      ? "Read-Only"
-      : COPY_KIND_LABELS[opts.updater.snapshot.copyKind];
+    const copyKind = opts.updater.snapshot.copyKind;
+    const isOrphaned = copyKind === "orphanedInstall";
+    const badgeTone = !opts.updater.snapshot.canSelfUpdate ? "readonly" : copyKind;
+    const badgeLabel = isOrphaned
+      ? COPY_KIND_LABELS.orphanedInstall
+      : !opts.updater.snapshot.canSelfUpdate
+        ? "Read-Only"
+        : COPY_KIND_LABELS[copyKind];
     nameRow.appendChild(el("span", `fui-about-badge fui-about-badge--${badgeTone}`, badgeLabel));
   }
   info.append(nameRow, el("div", "fui-about-version", `Version ${opts.version}`));

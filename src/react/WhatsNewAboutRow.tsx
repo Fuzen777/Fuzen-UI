@@ -25,6 +25,8 @@ export interface AboutUpdaterProps {
   onRestartToUpdate: () => void;
   onRetry: () => void;
   onOpenReleasePage?: () => void;
+  onSwitchToPortable?: () => void | Promise<void>;
+  onRepairInstallation?: () => void | Promise<void>;
   onChangeMode: (mode: UpdateMode) => void;
 }
 
@@ -45,7 +47,49 @@ function renderUpdateBanner(updater: AboutUpdaterProps, appName: string) {
   const target = snapshot.targetVersion ? `v${snapshot.targetVersion.replace(/^v/i, "")}` : "";
   const effective = effectiveUpdateMode(snapshot.mode, snapshot.canSelfUpdate);
 
-  if (!snapshot.canSelfUpdate) {
+  if (snapshot.copyKind === "orphanedInstall") {
+    if (
+      snapshot.phase !== "checking" &&
+      snapshot.phase !== "downloading" &&
+      snapshot.phase !== "applying" &&
+      snapshot.phase !== "failed"
+    ) {
+      return (
+        <div className="fui-update-banner fui-update-banner--readonly" role="status">
+          <SvgIcon svg={ICONS.warning} className="fui-update-banner-icon" />
+          <div className="fui-update-banner-copy">
+            <div className="fui-update-banner-title">Installation registration is missing.</div>
+            <div className="fui-update-banner-detail">
+              {snapshot.blockedReason ??
+                "This folder has an uninstaller, but Windows no longer lists it as installed (for example after reinstalling Windows or moving the folder)."}
+            </div>
+          </div>
+          <div className="fui-update-banner-actions">
+            {updater.onSwitchToPortable && (
+              <button
+                type="button"
+                className="fui-btn fui-btn-secondary fui-btn-sm"
+                data-tooltip="Updates this folder in place without reinstalling"
+                onClick={() => void updater.onSwitchToPortable?.()}
+              >
+                Switch to Portable
+              </button>
+            )}
+            {updater.onRepairInstallation && (
+              <button
+                type="button"
+                className="fui-btn fui-btn-primary fui-btn-sm"
+                data-tooltip="Downloads and opens the verified installer so Windows re-registers this app"
+                onClick={() => void updater.onRepairInstallation?.()}
+              >
+                Repair Install
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
+  } else if (!snapshot.canSelfUpdate) {
     return (
       <div className="fui-update-banner fui-update-banner--readonly" role="status">
         <SvgIcon svg={ICONS.warning} className="fui-update-banner-icon" />
@@ -204,13 +248,31 @@ function renderUpdateBanner(updater: AboutUpdaterProps, appName: string) {
           <div className="fui-update-banner-detail fui-mono">{snapshot.errorDetail}</div>
         )}
       </div>
-      <button
-        type="button"
-        className="fui-btn fui-btn-secondary fui-btn-sm"
-        onClick={updater.onRetry}
-      >
-        Retry
-      </button>
+      <div className="fui-update-banner-actions">
+        {snapshot.copyKind === "orphanedInstall" && updater.onSwitchToPortable && (
+          <button
+            type="button"
+            className="fui-btn fui-btn-secondary fui-btn-sm"
+            data-tooltip="Updates this folder in place without reinstalling"
+            onClick={() => void updater.onSwitchToPortable?.()}
+          >
+            Switch to Portable
+          </button>
+        )}
+        <button
+          type="button"
+          className="fui-btn fui-btn-secondary fui-btn-sm"
+          onClick={() => {
+            if (snapshot.copyKind === "orphanedInstall" && updater.onRepairInstallation) {
+              void updater.onRepairInstallation();
+            } else {
+              updater.onRetry();
+            }
+          }}
+        >
+          Retry
+        </button>
+      </div>
     </div>
   );
 }
@@ -226,9 +288,11 @@ export function WhatsNewAboutRow({
   updater,
 }: WhatsNewAboutRowProps) {
   const copyKind = updater?.snapshot.copyKind;
+  const isOrphaned = copyKind === "orphanedInstall";
   const badgeTone = updater && !updater.snapshot.canSelfUpdate ? "readonly" : copyKind;
-  const badgeLabel =
-    updater && !updater.snapshot.canSelfUpdate
+  const badgeLabel = isOrphaned
+    ? COPY_KIND_LABELS.orphanedInstall
+    : updater && !updater.snapshot.canSelfUpdate
       ? "Read-Only"
       : copyKind
         ? COPY_KIND_LABELS[copyKind]

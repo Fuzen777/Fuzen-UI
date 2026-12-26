@@ -10,6 +10,10 @@ export {
   type TitleBarUpdateButtonProps,
 } from "./TitleBarUpdateButton.js";
 export {
+  DataLocationRow,
+  type DataLocationRowProps,
+} from "./DataLocationRow.js";
+export {
   WhatsNewFallbackToast,
   type WhatsNewFallbackToastProps,
 } from "./WhatsNewFallbackToast.js";

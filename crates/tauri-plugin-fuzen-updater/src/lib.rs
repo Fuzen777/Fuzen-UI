@@ -11,7 +11,10 @@ pub mod staging;
 pub mod state_machine;
 pub mod types;
 
-pub use copy_kind::{DEFAULT_PORTABLE_MARKER, UNINSTALLER_NAME, detect_copy_kind, probe_writable};
+pub use copy_kind::{
+    DEFAULT_PORTABLE_MARKER, META_FILE_NAME, ORPHANED_INSTALL_REASON, UNINSTALLER_NAME,
+    detect_copy_kind, probe_writable,
+};
 pub use portable_swap::{PortableSwapConfig, cleanup_stale_files};
 pub use restore_window::{
     StartupArgs, UPDATED_ARG_PREFIX, WAIT_PID_ARG_PREFIX, current_restore_mode,
@@ -153,6 +156,8 @@ impl Builder {
                 commands::cancel_download,
                 commands::apply_update,
                 commands::consume_last_result,
+                commands::switch_to_portable,
+                commands::repair_installation,
             ])
             .setup(move |app, _api| {
                 let config = config_slot.take().unwrap_or_default();

@@ -17,7 +17,9 @@ import {
   consumeUpdateResult,
   downloadUpdate,
   getUpdaterState,
+  repairInstallation as repairInstallationHost,
   setUpdateMode,
+  switchToPortable as switchToPortableHost,
   watchUpdateReady,
   watchUpdateResult,
   watchUpdaterState,
@@ -47,6 +49,8 @@ export interface FuzenUpdaterController {
   download: () => Promise<void>;
   cancel: () => Promise<void>;
   apply: () => Promise<void>;
+  switchToPortable: () => Promise<void>;
+  repairInstallation: () => Promise<void>;
 }
 
 /** Connects React apps to `tauri-plugin-fuzen-updater` and `WhatsNewModal` (`mode="offer"`). */
@@ -61,6 +65,15 @@ export function useFuzenUpdater(options: UseFuzenUpdaterOptions = {}): FuzenUpda
 
   const apply = useCallback(async () => {
     await applyUpdate();
+  }, []);
+
+  const switchToPortable = useCallback(async () => {
+    const next = await switchToPortableHost();
+    if (next) setSnapshot(next);
+  }, []);
+
+  const repairInstallation = useCallback(async () => {
+    await repairInstallationHost();
   }, []);
 
   const download = useCallback(async () => {
@@ -148,6 +161,8 @@ export function useFuzenUpdater(options: UseFuzenUpdaterOptions = {}): FuzenUpda
     download,
     cancel,
     apply,
+    switchToPortable,
+    repairInstallation,
   };
 }
 

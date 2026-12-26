@@ -67,6 +67,18 @@ export async function consumeUpdateResult(): Promise<UpdaterApplyResult | null> 
   }
 }
 
+/** Converts an orphaned installation to portable mode in place and removes its orphaned uninstaller. */
+export async function switchToPortable(): Promise<UpdaterSnapshot | null> {
+  if (!isTauri()) return null;
+  return invoke<UpdaterSnapshot>(`${PLUGIN}switch_to_portable`);
+}
+
+/** Downloads the latest signed installer, launches it interactively to repair Windows registration, and exits. */
+export async function repairInstallation(): Promise<void> {
+  if (!isTauri()) return;
+  await invoke(`${PLUGIN}repair_installation`);
+}
+
 /** Subscribes to full `UpdaterSnapshot` updates. */
 export function watchUpdaterState(handler: (snapshot: UpdaterSnapshot) => void): () => void {
   if (!isTauri()) return () => {};

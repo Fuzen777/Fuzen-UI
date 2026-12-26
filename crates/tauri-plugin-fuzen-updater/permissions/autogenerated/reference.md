@@ -11,6 +11,8 @@ Allows Fuzen apps to check, download, configure, and apply signed in-app updates
 - `allow-cancel-download`
 - `allow-apply-update`
 - `allow-consume-last-result`
+- `allow-switch-to-portable`
+- `allow-repair-installation`
 
 ## Permission Table
 
@@ -180,6 +182,32 @@ Denies the get_state command without any pre-configured scope.
 <tr>
 <td>
 
+`fuzen-updater:allow-repair-installation`
+
+</td>
+<td>
+
+Enables the repair_installation command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fuzen-updater:deny-repair-installation`
+
+</td>
+<td>
+
+Denies the repair_installation command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `fuzen-updater:allow-set-mode`
 
 </td>
@@ -199,6 +227,32 @@ Enables the set_mode command without any pre-configured scope.
 <td>
 
 Denies the set_mode command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fuzen-updater:allow-switch-to-portable`
+
+</td>
+<td>
+
+Enables the switch_to_portable command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fuzen-updater:deny-switch-to-portable`
+
+</td>
+<td>
+
+Denies the switch_to_portable command without any pre-configured scope.
 
 </td>
 </tr>

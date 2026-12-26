@@ -154,6 +154,105 @@ describe("WhatsNewAboutRow / WhatsNewAboutCard", () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it("renders orphaned install recovery actions, download progress, and failure fallback", () => {
+    const onSwitchToPortable = vi.fn();
+    const onRepairInstallation = vi.fn();
+
+    const { rerender } = render(
+      <WhatsNewAboutCard
+        appName="Kagen"
+        version="0.1.3"
+        autoOpen
+        onOpenWhatsNew={() => {}}
+        onToggleAutoOpen={() => {}}
+        updater={{
+          snapshot: makeSnapshot({
+            copyKind: "orphanedInstall",
+            canSelfUpdate: false,
+            phase: "upToDate",
+            blockedReason: "This folder has an uninstaller, but Windows no longer lists it as installed.",
+          }),
+          onCheckNow: () => {},
+          onViewUpdate: () => {},
+          onDownloadAndInstall: () => {},
+          onCancelDownload: () => {},
+          onRestartToUpdate: () => {},
+          onRetry: () => {},
+          onSwitchToPortable,
+          onRepairInstallation,
+          onChangeMode: () => {},
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Repair Needed")).toBeInTheDocument();
+    expect(screen.getByText("Installation registration is missing.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Switch to Portable" }));
+    expect(onSwitchToPortable).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Repair Install" }));
+    expect(onRepairInstallation).toHaveBeenCalledOnce();
+
+    rerender(
+      <WhatsNewAboutCard
+        appName="Kagen"
+        version="0.1.3"
+        autoOpen
+        onOpenWhatsNew={() => {}}
+        onToggleAutoOpen={() => {}}
+        updater={{
+          snapshot: makeSnapshot({
+            copyKind: "orphanedInstall",
+            canSelfUpdate: false,
+            phase: "downloading",
+            targetVersion: "0.1.3",
+            downloadedBytes: 5_000_000,
+            sizeBytes: 10_000_000,
+          }),
+          onCheckNow: () => {},
+          onViewUpdate: () => {},
+          onDownloadAndInstall: () => {},
+          onCancelDownload: () => {},
+          onRestartToUpdate: () => {},
+          onRetry: () => {},
+          onSwitchToPortable,
+          onRepairInstallation,
+          onChangeMode: () => {},
+        }}
+      />,
+    );
+    expect(screen.getByText("Downloading v0.1.3…")).toBeInTheDocument();
+
+    rerender(
+      <WhatsNewAboutCard
+        appName="Kagen"
+        version="0.1.3"
+        autoOpen
+        onOpenWhatsNew={() => {}}
+        onToggleAutoOpen={() => {}}
+        updater={{
+          snapshot: makeSnapshot({
+            copyKind: "orphanedInstall",
+            canSelfUpdate: false,
+            phase: "failed",
+            errorMessage: "Couldn't download the installer to repair this installation.",
+          }),
+          onCheckNow: () => {},
+          onViewUpdate: () => {},
+          onDownloadAndInstall: () => {},
+          onCancelDownload: () => {},
+          onRestartToUpdate: () => {},
+          onRetry: () => {},
+          onSwitchToPortable,
+          onRepairInstallation,
+          onChangeMode: () => {},
+        }}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Switch to Portable" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRepairInstallation).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("TitleBarUpdateButton (Option B)", () => {

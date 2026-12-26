@@ -1,42 +1,60 @@
-//! Detects whether a running copy is Installed, Portable, or Other, and probes folder writability.
+//! Detects whether a running copy is Installed, Portable, OrphanedInstall, or Other, and probes
+//! folder writability by delegating to `fuzen_launch::meta`.
 
-use std::fs::{self, File};
-use std::io::Write;
 use std::path::Path;
+
+use fuzen_launch::meta::{
+    InstallStatus, detect_install_status, detect_install_status_with_registry,
+    is_registered_windows_install,
+};
 
 use crate::types::CopyKind;
 
 /// Uninstaller executable placed by NSIS beside installed copies.
-pub const UNINSTALLER_NAME: &str = "uninstall.exe";
+pub use fuzen_launch::meta::UNINSTALLER_NAME;
 
-/// Default portable marker file placed beside portable executables.
+/// Shared metadata dotfile placed beside the app root.
+pub use fuzen_launch::meta::META_FILE_NAME;
+
+/// Default legacy portable marker file placed beside portable executables.
 pub const DEFAULT_PORTABLE_MARKER: &str = ".portable.txt";
 
 /// Prefix for temporary writability probe files.
-pub const WRITE_CHECK_PREFIX: &str = ".fuzen-update-write-check.";
+pub use fuzen_launch::meta::WRITE_CHECK_PREFIX;
 
-/// Classifies the copy in `app_root`. Installer marker wins over portable markers.
+/// Reason surfaced when `uninstall.exe` exists without a matching Windows Uninstall registry entry.
+pub const ORPHANED_INSTALL_REASON: &str = "This folder has an uninstaller, but Windows no longer lists it as installed (for example after reinstalling Windows or moving the folder).";
+
+fn status_to_copy_kind(status: InstallStatus) -> CopyKind {
+    match status {
+        InstallStatus::Installed => CopyKind::Installed,
+        InstallStatus::Portable => CopyKind::Portable,
+        InstallStatus::OrphanedInstall => CopyKind::OrphanedInstall,
+        InstallStatus::Other => CopyKind::Other,
+    }
+}
+
+/// Classifies the copy in `app_root`. Installer marker + Windows registry wins over portable markers.
 pub fn detect_copy_kind(app_root: &Path, portable_markers: &[String]) -> CopyKind {
-    if app_root.join(UNINSTALLER_NAME).is_file() {
-        return CopyKind::Installed;
-    }
-    for marker in portable_markers {
-        let candidate = app_root.join(marker);
-        if candidate.is_file() || candidate.is_dir() {
-            return CopyKind::Portable;
-        }
-    }
-    CopyKind::Other
+    status_to_copy_kind(detect_install_status(app_root, portable_markers))
+}
+
+/// Testable variant of `detect_copy_kind` accepting an injectable Windows registry check.
+pub fn detect_copy_kind_with_registry(
+    app_root: &Path,
+    portable_markers: &[String],
+    is_registered: impl FnOnce(&Path) -> bool,
+) -> CopyKind {
+    status_to_copy_kind(detect_install_status_with_registry(
+        app_root,
+        portable_markers,
+        is_registered,
+    ))
 }
 
 /// Probes whether `folder` allows creating, syncing, and deleting a temporary file.
 pub fn probe_writable(folder: &Path) -> Result<(), String> {
-    let probe = folder.join(format!("{WRITE_CHECK_PREFIX}{}.tmp", std::process::id()));
-    let mut file = File::create(&probe).map_err(|error| error.to_string())?;
-    let write_result = file.write_all(b"ok").and_then(|()| file.sync_all());
-    drop(file);
-    let _ = fs::remove_file(&probe);
-    write_result.map_err(|error| error.to_string())
+    fuzen_launch::meta::probe_writable(folder)
 }
 
 /// Evaluates copy kind and whether self-updating is possible in this environment.
@@ -45,13 +63,28 @@ pub fn evaluate_capability(
     portable_markers: &[String],
     has_updater_config: bool,
 ) -> (CopyKind, bool, Option<String>) {
-    let copy_kind = detect_copy_kind(app_root, portable_markers);
+    evaluate_capability_with_registry(app_root, portable_markers, has_updater_config, |root| {
+        is_registered_windows_install(root)
+    })
+}
+
+/// Testable variant of `evaluate_capability` accepting an injectable Windows registry check.
+pub fn evaluate_capability_with_registry(
+    app_root: &Path,
+    portable_markers: &[String],
+    has_updater_config: bool,
+    is_registered: impl FnOnce(&Path) -> bool,
+) -> (CopyKind, bool, Option<String>) {
+    let copy_kind = detect_copy_kind_with_registry(app_root, portable_markers, is_registered);
     if !has_updater_config {
         return (
             copy_kind,
             false,
             Some("This build does not have an update endpoint configured.".to_owned()),
         );
+    }
+    if copy_kind == CopyKind::OrphanedInstall {
+        return (copy_kind, false, Some(ORPHANED_INSTALL_REASON.to_owned()));
     }
     if copy_kind == CopyKind::Other {
         return (
@@ -78,24 +111,57 @@ pub fn evaluate_capability(
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
+    use fuzen_launch::meta::{AppMeta, InstallKind, write_meta_atomic};
+
     use super::*;
 
     #[test]
-    fn detects_installed_portable_and_other_with_installer_precedence() {
+    fn detects_installed_orphaned_portable_and_other_with_precedence() {
         let dir = tempfile::tempdir().unwrap();
         let markers = vec![".portable.txt".to_owned(), "portable-data".to_owned()];
 
-        assert_eq!(detect_copy_kind(dir.path(), &markers), CopyKind::Other);
+        assert_eq!(
+            detect_copy_kind_with_registry(dir.path(), &markers, |_| false),
+            CopyKind::Other
+        );
 
         fs::create_dir(dir.path().join("portable-data")).unwrap();
-        assert_eq!(detect_copy_kind(dir.path(), &markers), CopyKind::Portable);
+        assert_eq!(
+            detect_copy_kind_with_registry(dir.path(), &markers, |_| false),
+            CopyKind::Portable
+        );
 
         fs::write(dir.path().join(".portable.txt"), b"").unwrap();
-        assert_eq!(detect_copy_kind(dir.path(), &markers), CopyKind::Portable);
+        assert_eq!(
+            detect_copy_kind_with_registry(dir.path(), &markers, |_| false),
+            CopyKind::Portable
+        );
 
-        // Installer takes precedence even if a portable marker is present.
+        // Uninstaller without registry entry -> OrphanedInstall.
         fs::write(dir.path().join(UNINSTALLER_NAME), b"").unwrap();
-        assert_eq!(detect_copy_kind(dir.path(), &markers), CopyKind::Installed);
+        assert_eq!(
+            detect_copy_kind_with_registry(dir.path(), &markers, |_| false),
+            CopyKind::OrphanedInstall
+        );
+
+        // Registered installer wins even if portable marker is present.
+        assert_eq!(
+            detect_copy_kind_with_registry(dir.path(), &markers, |_| true),
+            CopyKind::Installed
+        );
+
+        // Explicit `.meta.json` portable overrides orphaned uninstaller.
+        let meta = AppMeta {
+            install_kind: Some(InstallKind::Portable),
+            ..AppMeta::default()
+        };
+        write_meta_atomic(dir.path(), &meta).unwrap();
+        assert_eq!(
+            detect_copy_kind_with_registry(dir.path(), &markers, |_| false),
+            CopyKind::Portable
+        );
     }
 
     #[test]
@@ -103,18 +169,39 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let markers = vec![".portable.txt".to_owned()];
 
-        let (kind, can, reason) = evaluate_capability(dir.path(), &markers, false);
+        let (kind, can, reason) =
+            evaluate_capability_with_registry(dir.path(), &markers, false, |_| false);
         assert_eq!(kind, CopyKind::Other);
         assert!(!can);
         assert!(reason.is_some());
 
-        let (kind, can, reason) = evaluate_capability(dir.path(), &markers, true);
+        let (kind, can, reason) =
+            evaluate_capability_with_registry(dir.path(), &markers, true, |_| false);
         assert_eq!(kind, CopyKind::Other);
         assert!(!can);
         assert!(reason.is_some());
 
-        fs::write(dir.path().join(".portable.txt"), b"ok").unwrap();
-        let (kind, can, reason) = evaluate_capability(dir.path(), &markers, true);
+        fs::write(dir.path().join(UNINSTALLER_NAME), b"").unwrap();
+        let (kind, can, reason) =
+            evaluate_capability_with_registry(dir.path(), &markers, true, |_| false);
+        assert_eq!(kind, CopyKind::OrphanedInstall);
+        assert!(!can);
+        assert_eq!(reason.as_deref(), Some(ORPHANED_INSTALL_REASON));
+
+        let (kind, can, reason) =
+            evaluate_capability_with_registry(dir.path(), &markers, true, |_| true);
+        assert_eq!(kind, CopyKind::Installed);
+        assert!(can);
+        assert!(reason.is_none());
+
+        fs::remove_file(dir.path().join(UNINSTALLER_NAME)).unwrap();
+        let meta = AppMeta {
+            install_kind: Some(InstallKind::Portable),
+            ..AppMeta::default()
+        };
+        write_meta_atomic(dir.path(), &meta).unwrap();
+        let (kind, can, reason) =
+            evaluate_capability_with_registry(dir.path(), &markers, true, |_| false);
         assert_eq!(kind, CopyKind::Portable);
         assert!(can);
         assert!(reason.is_none());
@@ -125,6 +212,6 @@ mod tests {
             .flatten()
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .collect();
-        assert_eq!(entries, vec![".portable.txt"]);
+        assert_eq!(entries, vec![META_FILE_NAME]);
     }
 }

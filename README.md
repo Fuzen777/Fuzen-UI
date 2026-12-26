@@ -31,10 +31,10 @@ allow-remote=root
 
 ## Entry Points
 
-- `@fuzen/ui/core` — pure changelog parser, types, inline span sanitizer, curated Lucide icons + registry, color math/parsing/positioning helpers, `NotificationStore`, theme button logic, and tooltip host.
-- `@fuzen/ui/styles.css` — self-contained CSS-variable stylesheet (What's New, Color Picker Popover, Style A2 Notifications, History drawer, Tooltip, Title Bar).
-- `@fuzen/ui/react` — `WhatsNewModal`, `WhatsNewAboutRow`, `WhatsNewFallbackToast`, `ReleaseBody`, `KindHeader`, `KindPill`, `VersionAccordion`, `ColorPickerPopover`, `ToastProvider`, `useToast`, `ToastCard`, `NotificationBell`, `NotificationHistoryDrawer`.
-- `@fuzen/ui/vanilla` — `createWhatsNewModal`, `mountWhatsNewModal`, `createWhatsNewAboutRow`, `createWhatsNewFallbackToast`, `createColorPickerPopover`, `mountColorPickerPopover`, `createToastHost`, `createNotificationHistoryDrawer`.
+- `@fuzen/ui/core` — pure changelog parser, types, inline span sanitizer, curated Lucide icons + registry, color math/parsing/positioning helpers, `NotificationStore`, theme button logic, data-location helpers, and tooltip host.
+- `@fuzen/ui/styles.css` — self-contained CSS-variable stylesheet (What's New, Color Picker Popover, Style A2 Notifications, History drawer, Tooltip, Title Bar, Data Location Switcher).
+- `@fuzen/ui/react` — `WhatsNewModal`, `WhatsNewAboutRow`, `WhatsNewFallbackToast`, `DataLocationRow`, `ReleaseBody`, `KindHeader`, `KindPill`, `VersionAccordion`, `ColorPickerPopover`, `ToastProvider`, `useToast`, `ToastCard`, `NotificationBell`, `NotificationHistoryDrawer`.
+- `@fuzen/ui/vanilla` — `createWhatsNewModal`, `mountWhatsNewModal`, `createWhatsNewAboutRow`, `createWhatsNewFallbackToast`, `createDataLocationRow`, `createColorPickerPopover`, `mountColorPickerPopover`, `createToastHost`, `createNotificationHistoryDrawer`.
 - `@fuzen/ui/vite` — `fuzenChangelogIcons` Vite plugin to extract only the Lucide icons referenced in `CHANGELOG.md` (supports `lucide-react`, `lucide`, and `lucide-static`).
 - `@fuzen/ui/tauri/react` — `TitleBar`, `WindowControls`, `ThemeButton`, `ToastOverlay`, and desktop notification helpers. Needs `@tauri-apps/api`.
 - `@fuzen/ui/tauri/vanilla` — `mountTitleBar`, `mountWindowControls`, `mountThemeButton`, `mountToastOverlay`, and desktop notification helpers. Needs `@tauri-apps/api`.
@@ -134,7 +134,16 @@ Unified Style A2 toast stack (12 px radius, single 1 px border, no side stripe, 
 Shared signed dual-target updater (`windows-x86_64` per-user NSIS + `windows-x86_64-portable` ZIP in one `latest.json`) with a 4-level segmented control (`Manual | Notify | Download | Auto`).
 
 - **Tauri 2 plugin**: Add `tauri-plugin-fuzen-updater = { git = "https://github.com/Fuzen777/Fuzen-Kit", tag = "vX.Y.Z" }`, call `handle_startup_args()` before the single-instance lock, register with `tauri_plugin_fuzen_updater::Builder::new().register(builder)` when `plugins.updater` is configured (or `.plugin(builder.build())` with lazy registration / `.with_host_updater()` if registering `tauri-plugin-updater` yourself), and grant `"fuzen-updater:default"` in capabilities.
+- **Orphaned installation recovery**: On Windows, `uninstall.exe` is cross-checked against `HKCU`/`HKLM` Uninstall registry keys. If Windows no longer lists the folder as installed (for example after reinstalling Windows or moving the folder), the updater reports `copyKind: "orphanedInstall"` and exposes `switch_to_portable` (writes `.meta.json` and removes the orphaned `uninstall.exe`) and `repair_installation` (downloads the latest signed NSIS installer and launches it interactively).
 - **React / Vanilla UI**: Pass `updater` to `WhatsNewAboutCard` / `createWhatsNewAboutCard` (Option A Unified About & Updates Card) and mount the opt-in `TitleBarUpdateButton` / `createTitleBarUpdateButton` (Option B icon + dot) wired via `useFuzenUpdater` or `createUpdaterController`.
+
+## Launch Helpers (`fuzen-launch`)
+
+Pure-Rust crate (zero Tauri dependency) shared across desktop apps, CLI tools, and `tauri-plugin-fuzen-updater`:
+
+- **Auto-de-elevation (`deelevate`)**: Drops accidental administrator elevation on Windows launch using the non-elevated Explorer shell token (`CreateProcessWithTokenW`), with configurable CLI flag and env-var opt-outs.
+- **Unified `.meta.json` (`meta`)**: Stores `schemaVersion`, `installKind`, `dataLocation`, and `_note` beside the app root (preserving unknown keys), verifies `uninstall.exe` against the Windows Uninstall registry, auto-migrates and cleans up legacy `.portable.txt` / `Portable.txt`, resolves nested `cli\` / `lib\` roots, and standardizes portable storage on adjacent `data\`.
+- **Data location switcher (`data_mover` + `DataLocationRow` / `createDataLocationRow`)**: Safe restart-to-move handoff (`--move-data local|appdata <pid>`) with 30 s PID + exe-name wait, WebView2 cache cleanup, `.partial` copy + atomic rename, `.removing` cleanup, `error.log` append on merge, and legacy folder migration (`portable-data\`, `Data\`).
 
 ## Customization
 

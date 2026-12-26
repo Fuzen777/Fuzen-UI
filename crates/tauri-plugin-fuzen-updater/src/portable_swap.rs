@@ -24,6 +24,7 @@ impl Default for PortableSwapConfig {
     fn default() -> Self {
         Self {
             preserve_paths: vec![
+                ".meta.json".to_owned(),
                 ".portable.txt".to_owned(),
                 "Portable.txt".to_owned(),
                 "data".to_owned(),
@@ -454,6 +455,7 @@ mod tests {
         fs::create_dir_all(&data_dir).unwrap();
         fs::write(&exe, b"old-app").unwrap();
         fs::write(cli_dir.join("koma.exe"), b"old-cli").unwrap();
+        fs::write(dir.path().join(".meta.json"), b"keep-meta").unwrap();
         fs::write(dir.path().join(".portable.txt"), b"keep-marker").unwrap();
         fs::write(data_dir.join("settings.json"), b"user-data").unwrap();
 
@@ -461,6 +463,7 @@ mod tests {
             ("Koma/Koma.exe", b"new-app"),
             ("Koma/cli/koma.exe", b"new-cli"),
             ("Koma/data/settings.json", b"should-skip"),
+            ("Koma/.meta.json", b"should-skip"),
             ("Koma/.portable.txt", b"should-skip"),
         ]);
 
@@ -478,6 +481,10 @@ mod tests {
         assert_eq!(fs::read(&exe).unwrap(), b"new-app");
         assert_eq!(fs::read(&old_exe).unwrap(), b"old-app");
         assert_eq!(fs::read(cli_dir.join("koma.exe")).unwrap(), b"new-cli");
+        assert_eq!(
+            fs::read(dir.path().join(".meta.json")).unwrap(),
+            b"keep-meta"
+        );
         assert_eq!(
             fs::read(dir.path().join(".portable.txt")).unwrap(),
             b"keep-marker"

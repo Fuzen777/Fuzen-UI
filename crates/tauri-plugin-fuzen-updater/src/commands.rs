@@ -57,3 +57,13 @@ pub async fn consume_last_result<R: Runtime>(
         .ok_or_else(|| "Updater plugin is not initialized.".to_owned())?;
     Ok(state.consume_last_result(&app))
 }
+
+#[tauri::command]
+pub async fn switch_to_portable<R: Runtime>(app: AppHandle<R>) -> Result<UpdaterSnapshot, String> {
+    state_machine::switch_to_portable(&app).await
+}
+
+#[tauri::command]
+pub async fn repair_installation<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+    state_machine::repair_installation(&app).await
+}

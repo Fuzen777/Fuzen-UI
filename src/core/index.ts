@@ -6,6 +6,7 @@ export * from "./notifications.js";
 export * from "./contextMenu.js";
 export * from "./titleBar.js";
 export * from "./updater.js";
+export * from "./dataLocation.js";
 export {
   ICONS,
   KIND_ICONS,

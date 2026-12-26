@@ -4,7 +4,7 @@ import type { NotificationInput } from "./notifications.js";
 
 export type UpdateMode = "manual" | "notify" | "download" | "auto";
 
-export type CopyKind = "installed" | "portable" | "other";
+export type CopyKind = "installed" | "portable" | "orphanedInstall" | "other";
 
 export type UpdaterPhase =
   | "upToDate"
@@ -66,6 +66,7 @@ export const UPDATE_MODE_LABELS: Readonly<Record<UpdateMode, string>> = {
 export const COPY_KIND_LABELS: Readonly<Record<CopyKind, string>> = {
   installed: "Installed",
   portable: "Portable",
+  orphanedInstall: "Repair Needed",
   other: "Read-Only",
 };
 

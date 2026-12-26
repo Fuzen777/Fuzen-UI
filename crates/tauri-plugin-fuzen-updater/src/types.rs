@@ -47,6 +47,8 @@ impl UpdateMode {
 pub enum CopyKind {
     Installed,
     Portable,
+    /// `uninstall.exe` exists beside the app, but Windows has no matching Uninstall registry entry.
+    OrphanedInstall,
     /// Development checkout or loose binary without an installer or portable marker.
     Other,
 }

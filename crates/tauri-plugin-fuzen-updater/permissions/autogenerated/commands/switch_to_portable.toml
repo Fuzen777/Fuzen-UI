@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-switch-to-portable"
+description = "Enables the switch_to_portable command without any pre-configured scope."
+commands.allow = ["switch_to_portable"]
+
+[[permission]]
+identifier = "deny-switch-to-portable"
+description = "Denies the switch_to_portable command without any pre-configured scope."
+commands.deny = ["switch_to_portable"]

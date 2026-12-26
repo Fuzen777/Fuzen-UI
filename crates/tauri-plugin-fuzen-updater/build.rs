@@ -7,6 +7,8 @@ fn main() {
         "cancel_download",
         "apply_update",
         "consume_last_result",
+        "switch_to_portable",
+        "repair_installation",
     ])
     .build();
 }

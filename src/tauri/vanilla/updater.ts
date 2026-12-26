@@ -13,7 +13,9 @@ import {
   consumeUpdateResult,
   downloadUpdate,
   getUpdaterState,
+  repairInstallation as repairInstallationHost,
   setUpdateMode,
+  switchToPortable as switchToPortableHost,
   watchUpdateReady,
   watchUpdateResult,
   watchUpdaterState,
@@ -34,6 +36,8 @@ export interface UpdaterControllerHandle {
   download: () => Promise<void>;
   cancel: () => Promise<void>;
   apply: () => Promise<void>;
+  switchToPortable: () => Promise<void>;
+  repairInstallation: () => Promise<void>;
   destroy: () => void;
 }
 
@@ -111,6 +115,13 @@ export function createUpdaterController(
     },
     async apply() {
       await applyUpdate();
+    },
+    async switchToPortable() {
+      const next = await switchToPortableHost();
+      if (next && active) publish(next);
+    },
+    async repairInstallation() {
+      await repairInstallationHost();
     },
     destroy() {
       active = false;
