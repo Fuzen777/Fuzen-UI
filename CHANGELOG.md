@@ -2,6 +2,17 @@
 
 All notable changes to `@fuzen/ui` follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.8.0 · 2026-12-26
+
+### Features
+
+- **Shared Tauri Updater Plugin** - Added the `tauri-plugin-fuzen-updater` crate for signed per-user installed and portable updates from a single manifest, with copy-kind and writability detection, disk staging, atomic portable swapping with rollback, unfocused-idle and fullscreen guards, failed-version suppression, and silent background window restoration.
+- **Shared Updater UI and Controllers** - Added a unified About and Updates card (`WhatsNewAboutCard` / `createWhatsNewAboutCard`) with a four-level segmented mode selector (`Manual`, `Notify`, `Download`, `Auto`), an opt-in minimal Title Bar update indicator, React and plain JavaScript Tauri controllers, and ready/result update toast builders.
+
+### Improved
+
+- **Repository Renamed to Fuzen-Kit** - Moved the repository to `Fuzen777/Fuzen-Kit` to reflect shared UI and Tauri platform crates while keeping `@fuzen/ui`, release tarball names, and `tauri-plugin-fuzen-*` crate names unchanged.
+
 ## 0.7.0 · 2026-12-26
 
 ### Features
