@@ -2,6 +2,18 @@
 
 All notable changes to `@fuzen/ui` follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.9.0 · 2026-12-26
+
+### Features
+
+- **Shared Launch Helpers** - Added the pure-Rust `fuzen-launch` crate for automatic Windows de-elevation on launch, extensible `.meta.json` install metadata with legacy `.portable.txt` and `Portable.txt` migration, standardized adjacent `data\` folders, and safe restart-to-move data migration.
+- **Data Location Switcher Row** - Added standalone `DataLocationRow` and `createDataLocationRow` Settings controls (`@fuzen/ui/react` and `@fuzen/ui/vanilla`) with active folder readout, inline Restart & Move confirmation, read-only folder guards, and move-error display.
+- **Orphaned Installation Recovery** - The shared updater now verifies `uninstall.exe` against the Windows Uninstall registry so copies left behind after a Windows reinstall or folder move pause automatic NSIS updates and offer in-app **Switch to Portable** and verified interactive **Repair Install** actions in Settings → About.
+
+### Improved
+
+- **Unified Metadata Preservation** - Portable updates now preserve `.meta.json` alongside user data folders and store staged updates inside `data\updates` whenever local data storage is active.
+
 ## 0.8.3 · 2026-12-26
 
 ### Improved
