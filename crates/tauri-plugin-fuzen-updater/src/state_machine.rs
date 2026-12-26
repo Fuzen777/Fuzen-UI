@@ -3,6 +3,7 @@
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -119,6 +120,7 @@ pub struct UpdaterConfig {
     pub auth_header: Option<(String, String)>,
     pub updates_dir_override: Option<PathBuf>,
     pub main_window_label: String,
+    pub updater_plugin_registered: bool,
 }
 
 impl Default for UpdaterConfig {
@@ -133,6 +135,7 @@ impl Default for UpdaterConfig {
             auth_header: None,
             updates_dir_override: None,
             main_window_label: "main".to_owned(),
+            updater_plugin_registered: false,
         }
     }
 }
@@ -144,6 +147,7 @@ pub struct UpdaterState {
     exe_path: PathBuf,
     updates_dir: PathBuf,
     has_updater_config: bool,
+    updater_plugin_registered: AtomicBool,
     inner: Mutex<InnerState>,
 }
 
@@ -288,12 +292,14 @@ impl UpdaterState {
             snapshot.downloaded_bytes = staged.size_bytes;
         }
 
+        let updater_plugin_registered = AtomicBool::new(config.updater_plugin_registered);
         Self {
             config,
             app_root,
             exe_path,
             updates_dir,
             has_updater_config,
+            updater_plugin_registered,
             inner: Mutex::new(InnerState {
                 snapshot,
                 pending_update: None,
@@ -435,6 +441,24 @@ async fn run_scheduler_tick<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+fn ensure_updater_plugin_registered<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &UpdaterState,
+) -> Result<(), String> {
+    if state
+        .updater_plugin_registered
+        .load(AtomicOrdering::Acquire)
+    {
+        return Ok(());
+    }
+    app.plugin(tauri_plugin_updater::Builder::new().build())
+        .map_err(|error| format!("Failed to initialize updater plugin: {error}"))?;
+    state
+        .updater_plugin_registered
+        .store(true, AtomicOrdering::Release);
+    Ok(())
+}
+
 /// Checks GitHub Releases (`latest.json`) using the matching target for Installed vs Portable.
 pub async fn check_now<R: Runtime>(
     app: &AppHandle<R>,
@@ -448,6 +472,10 @@ pub async fn check_now<R: Runtime>(
         let snapshot = state.snapshot();
         return Ok(snapshot);
     }
+
+    // Lazily register `tauri-plugin-updater` outside `.setup()`'s plugin-store lock when the host
+    // did not register it ahead of time via `Builder::register(...)` or `.with_host_updater()`.
+    ensure_updater_plugin_registered(app, &state)?;
 
     let (copy_kind, checking_snap) = {
         let mut inner = lock(&state.inner);

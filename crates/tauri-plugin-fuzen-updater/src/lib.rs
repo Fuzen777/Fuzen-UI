@@ -122,6 +122,25 @@ impl Builder {
         self
     }
 
+    /// Marks `tauri-plugin-updater` as already registered by the host application so this plugin
+    /// skips its lazy registration fallback (useful when customizing `tauri_plugin_updater::Builder`).
+    pub fn with_host_updater(mut self) -> Self {
+        self.config.updater_plugin_registered = true;
+        self
+    }
+
+    /// Registers both `tauri-plugin-updater` and `tauri-plugin-fuzen-updater` on `tauri_builder`
+    /// before `run()`, avoiding runtime registration inside `.setup()`.
+    ///
+    /// Requires `plugins.updater` to be configured in `tauri.conf.json`. Apps without
+    /// `plugins.updater` should call `.plugin(builder.build())` instead.
+    pub fn register<R: Runtime>(mut self, tauri_builder: tauri::Builder<R>) -> tauri::Builder<R> {
+        self.config.updater_plugin_registered = true;
+        tauri_builder
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .plugin(self.build())
+    }
+
     pub fn build<R: Runtime>(self) -> TauriPlugin<R> {
         let main_label = self.config.main_window_label.clone();
         let mut config_slot = Some(self.config);
@@ -138,11 +157,6 @@ impl Builder {
             .setup(move |app, _api| {
                 let config = config_slot.take().unwrap_or_default();
                 let state = UpdaterState::initialize(app, config);
-                let has_updater_cfg = app.config().plugins.0.contains_key("updater");
-                if has_updater_cfg {
-                    // Register tauri-plugin-updater when configured and not already added by host.
-                    let _ = app.plugin(tauri_plugin_updater::Builder::new().build());
-                }
                 let state_app = app.clone();
                 app.manage(state);
                 if let Some(managed) = app.try_state::<UpdaterState>() {
@@ -187,5 +201,63 @@ impl<R: Runtime> FuzenUpdaterExt<R> for AppHandle<R> {
         if let Some(state) = self.try_state::<UpdaterState>() {
             state.on_focus_changed(focused);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+
+    fn mock_context_with_updater() -> tauri::Context<tauri::test::MockRuntime> {
+        let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+        context.config_mut().plugins.0.insert(
+            "updater".to_owned(),
+            serde_json::json!({
+                "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk3NjJBNDE1OTdBQjVBOTAKUldTUVdxdVhGYVJpbDZXT3NSOWsrUEp1VVBzTmFKVURDeTVlRXZ0SWN2U00yeEZ2VktaV3JwWSsK",
+                "endpoints": ["http://127.0.0.1:1/latest.json"],
+                "requireSignedVersion": true
+            }),
+        );
+        context
+    }
+
+    fn run_with_timeout(label: &str, f: impl FnOnce() + Send + 'static) {
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+            let _ = tx.send(outcome);
+        });
+        match rx.recv_timeout(Duration::from_secs(5)) {
+            Ok(Ok(())) => {}
+            Ok(Err(payload)) => std::panic::resume_unwind(payload),
+            Err(_) => panic!("{label} timed out after 5s (possible startup Mutex deadlock)"),
+        }
+    }
+
+    #[test]
+    fn startup_does_not_deadlock_with_updater_config_via_plugin() {
+        run_with_timeout("plugin() startup with plugins.updater", || {
+            let context = mock_context_with_updater();
+            let app = tauri::test::mock_builder()
+                .plugin(Builder::new().build())
+                .build(context)
+                .expect("mock app should initialize without deadlocking");
+            assert!(app.handle().fuzen_updater_snapshot().is_some());
+            // Lazy registration must succeed outside `.setup()` without panicking on missing state.
+            let _ = tauri::async_runtime::block_on(state_machine::check_now(app.handle(), true));
+        });
+    }
+
+    #[test]
+    fn startup_does_not_deadlock_with_updater_config_via_register() {
+        run_with_timeout("register() startup with plugins.updater", || {
+            let context = mock_context_with_updater();
+            let app = Builder::new()
+                .register(tauri::test::mock_builder())
+                .build(context)
+                .expect("mock app should initialize without deadlocking");
+            assert!(app.handle().fuzen_updater_snapshot().is_some());
+        });
     }
 }

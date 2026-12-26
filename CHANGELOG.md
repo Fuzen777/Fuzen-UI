@@ -2,6 +2,12 @@
 
 All notable changes to `@fuzen/ui` follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.8.2 · 2026-12-26
+
+### Fixed
+
+- **Updater Plugin Startup Deadlock** - Removed synchronous plugin registration inside `tauri-plugin-fuzen-updater` startup so desktop apps with `plugins.updater` configured no longer hang before creating their main window, and added `Builder::register(...)` alongside a safe lazy fallback.
+
 ## 0.8.1 · 2026-12-26
 
 ### Fixed

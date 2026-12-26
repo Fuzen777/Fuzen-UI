@@ -133,7 +133,7 @@ Unified Style A2 toast stack (12 px radius, single 1 px border, no side stripe, 
 
 Shared signed dual-target updater (`windows-x86_64` per-user NSIS + `windows-x86_64-portable` ZIP in one `latest.json`) with a 4-level segmented control (`Manual | Notify | Download | Auto`).
 
-- **Tauri 2 plugin**: Add `tauri-plugin-fuzen-updater = { git = "https://github.com/Fuzen777/Fuzen-Kit", tag = "vX.Y.Z" }`, call `handle_startup_args()` before the single-instance lock, register `tauri_plugin_fuzen_updater::Builder::new().build()`, and grant `"fuzen-updater:default"` in capabilities.
+- **Tauri 2 plugin**: Add `tauri-plugin-fuzen-updater = { git = "https://github.com/Fuzen777/Fuzen-Kit", tag = "vX.Y.Z" }`, call `handle_startup_args()` before the single-instance lock, register with `tauri_plugin_fuzen_updater::Builder::new().register(builder)` when `plugins.updater` is configured (or `.plugin(builder.build())` with lazy registration / `.with_host_updater()` if registering `tauri-plugin-updater` yourself), and grant `"fuzen-updater:default"` in capabilities.
 - **React / Vanilla UI**: Pass `updater` to `WhatsNewAboutCard` / `createWhatsNewAboutCard` (Option A Unified About & Updates Card) and mount the opt-in `TitleBarUpdateButton` / `createTitleBarUpdateButton` (Option B icon + dot) wired via `useFuzenUpdater` or `createUpdaterController`.
 
 ## Customization
